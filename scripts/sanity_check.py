@@ -16,7 +16,7 @@ import torch
 from tiny_bert import BPETokenizer, ModelConfig as BertConfig, TinyBERT
 
 from tiny_reranker import ModelConfig, build_model
-from tiny_reranker.data import MediaListwiseData, TextListwiseData, load_jsonl
+from tiny_reranker.data import MediaListwiseData, load_jsonl
 
 B, K = 4, 7  # queries, negatives per query
 

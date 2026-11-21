@@ -1,3 +1,8 @@
+<p align="center">
+  <img src="docs/assets/logo.svg" width="128" height="128" alt="tiny-reranker logo">
+</p>
+<p align="center"><b>tiny-reranker</b> · Text, image and sound rerankers, from scratch</p>
+
 # tiny-reranker
 
 Small cross-encoder rerankers for **text**, **image** and **audio**, trained from scratch in PyTorch on top of

@@ -3,6 +3,7 @@ name = "tiny-reranker"
 version = "0.1.0"
 authors = [{ name = "Ismail Ben Alla" }]
 description = "Tiny cross-encoder rerankers for text, image and audio, trained from scratch in PyTorch on top of tiny-bert."
+keywords = ["reranker", "cross-encoder", "reranking", "information-retrieval", "multimodal", "vilt", "learning-to-rank", "listwise", "pytorch", "from-scratch", "ms-marco"]
 requires-python = ">=3.10"
 dependencies = [
     "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",

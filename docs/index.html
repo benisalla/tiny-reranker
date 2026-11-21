@@ -4,22 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tiny-reranker · second-stage rerankers</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo.svg">
 <meta name="description" content="Small cross-encoder rerankers for text, image and audio, trained from scratch in PyTorch on top of tiny-bert.">
 <style>
   :root {
     --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --muted: #8a8984; --line: #e6e5e1;
-    --accent: #b8860b; --blue: #2a78d6; --orange: #eb6834; --good: #1a8f5a; --bad: #d04545; --yellow: #eda100;
+    --accent: #d4402e; --blue: #2a78d6; --orange: #eb6834; --good: #1a8f5a; --bad: #d04545; --yellow: #eda100;
     --radius: 14px;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
-      --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
+      --accent: #ff8f80; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
     }
   }
   :root[data-theme="dark"] {
     --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
-    --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
+    --accent: #ff8f80; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
@@ -77,16 +78,21 @@
   .bar-neg { fill: var(--muted); }
   footer { margin-top: 80px; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 20px; }
   footer p { max-width: none; }
+
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
+  .brand img { display: block; width: 32px; height: 32px; }
+  .hero-logo { display: block; width: 88px; height: 88px; margin: 8px 0 18px; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .14)); }
 </style>
 </head>
 <body>
 <main>
   <header class="top">
-    <strong>tiny-reranker</strong>
+    <a class="brand" href="#"><img src="assets/logo.svg" alt=""><span>tiny-reranker</span></a>
     <nav><a href="#how">How</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
   </header>
 
   <section class="hero">
+    <img class="hero-logo" src="assets/logo.svg" alt="tiny-reranker logo">
     <h1>The second look.</h1>
     <p class="lead">A fast first stage (BM25 or a bi-encoder) finds 100 candidates. A reranker then reads the query and
       each candidate together, in one sequence, and puts them in a better order. Three small cross-encoders, written and
