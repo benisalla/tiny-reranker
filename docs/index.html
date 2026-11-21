@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tiny-reranker · second-stage rerankers</title>
+<meta name="description" content="Small cross-encoder rerankers for text, image and audio, trained from scratch in PyTorch on top of tiny-bert.">
+<style>
+  :root {
+    --bg: #fcfcfb; --surface: #ffffff; --ink: #0b0b0b; --ink-2: #52514e; --muted: #8a8984; --line: #e6e5e1;
+    --accent: #b8860b; --blue: #2a78d6; --orange: #eb6834; --good: #1a8f5a; --bad: #d04545; --yellow: #eda100;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
+      --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121214; --surface: #1a1a1d; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8e88; --line: #2c2c30;
+    --accent: #f2c14e; --blue: #3987e5; --orange: #d95926; --good: #3cbf7f; --bad: #e66767; --yellow: #c98500;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 0 16px 80px; }
+  a { color: var(--blue); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h2 { font-size: 1.6rem; margin: 64px 0 8px; letter-spacing: -0.01em; }
+  h3 { margin: 0 0 6px; }
+  p.lead { font-size: 1.15rem; color: var(--ink-2); max-width: 720px; }
+  .muted { color: var(--muted); }
+  p { max-width: 760px; }
+  code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--line); padding: 1px 6px; border-radius: 6px; }
+  pre { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  header.top { display: flex; justify-content: space-between; align-items: center; padding: 20px 0; flex-wrap: wrap; gap: 8px; }
+  header.top nav a { text-decoration: none; color: var(--ink-2); margin-left: 18px; }
+  header.top nav a:first-child { margin-left: 0; }
+  .hero { padding: 40px 0 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 28px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .card .name { font-size: 1.3rem; font-weight: 700; color: var(--accent); }
+  .card p { margin: 6px 0 0; }
+  figure { margin: 20px 0 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 8px; max-width: 760px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } header.top nav a { margin-left: 12px; } }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  img.plot { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #fcfcfb; display: block; }
+  .plots { display: grid; gap: 16px; margin-top: 20px; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.up { color: var(--good); }
+  td.down { color: var(--bad); }
+  tr.stage td { color: var(--ink-2); }
+  .empty { color: var(--muted); font-style: italic; }
+  /* diagram ink, so the SVGs follow the theme */
+  .d-box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+  .d-enc { fill: var(--bg); stroke: var(--ink-2); stroke-width: 1.5; }
+  .d-line { stroke: var(--ink-2); stroke-width: 1.5; fill: none; }
+  .d-t { fill: var(--ink); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .d-s { fill: var(--ink-2); font: 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  .d-m { fill: var(--ink); font: 12px ui-monospace, Menlo, monospace; }
+  .tok-q { fill: var(--blue); fill-opacity: 0.18; stroke: var(--blue); }
+  .tok-p { fill: var(--orange); fill-opacity: 0.18; stroke: var(--orange); }
+  .tok-sp { fill: var(--line); stroke: var(--ink-2); }
+  .tok-pad { fill: none; stroke: var(--line); stroke-dasharray: 3 3; }
+  .tok-m { fill: var(--good); fill-opacity: 0.2; stroke: var(--good); }
+  .bar-pos { fill: var(--good); }
+  .bar-neg { fill: var(--muted); }
+  footer { margin-top: 80px; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 20px; }
+  footer p { max-width: none; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <strong>tiny-reranker</strong>
+    <nav><a href="#how">How</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
+  </header>
+
+  <section class="hero">
+    <h1>The second look.</h1>
+    <p class="lead">A fast first stage (BM25 or a bi-encoder) finds 100 candidates. A reranker then reads the query and
+      each candidate together, in one sequence, and puts them in a better order. Three small cross-encoders, written and
+      trained from scratch in PyTorch on top of <a href="https://github.com/benisalla/tiny-bert">tiny-bert</a>.</p>
+    <div class="cards">
+      <div class="card"><div class="name">Text</div>
+        <p>A query and a passage in one sequence. Starts from tiny-bert, trained on MS MARCO and SQuAD against BM25 hard negatives.</p></div>
+      <div class="card"><div class="name">Image</div>
+        <p>A caption and 64 picture patches in one transformer (ViLT-style). Trained on Flickr30k against tiny-embedder's nearest wrong pictures.</p></div>
+      <div class="card"><div class="name">Audio</div>
+        <p>A caption and 124 log-mel patches in one transformer. Trained on Clotho against tiny-embedder's nearest wrong sounds.</p></div>
+    </div>
+  </section>
+
+  <section id="how">
+    <h2>Two readers</h2>
+    <p class="muted">A bi-encoder reads the query and the candidate apart and compares two vectors: the candidate vectors
+      are computed once, so search is fast. A cross-encoder reads them together: every query token can look at every
+      candidate token, which is sharper, but it costs one forward pass per pair. So it only reorders the short list.</p>
+    <div class="two">
+      <figure class="panel" aria-label="Bi-encoder diagram">
+        <svg viewBox="0 0 440 230" role="img">
+          <title>Bi-encoder: query and passage encoded apart, then a dot product</title>
+          <rect class="d-box" x="20" y="20" width="150" height="34" rx="8"/><text class="d-t" x="95" y="42" text-anchor="middle">query</text>
+          <rect class="d-box" x="270" y="20" width="150" height="34" rx="8"/><text class="d-t" x="345" y="42" text-anchor="middle">passage</text>
+          <line class="d-line" x1="95" y1="54" x2="95" y2="78"/><line class="d-line" x1="345" y1="54" x2="345" y2="78"/>
+          <rect class="d-enc" x="20" y="78" width="150" height="44" rx="10"/><text class="d-t" x="95" y="105" text-anchor="middle">encoder</text>
+          <rect class="d-enc" x="270" y="78" width="150" height="44" rx="10"/><text class="d-t" x="345" y="105" text-anchor="middle">encoder</text>
+          <line class="d-line" x1="95" y1="122" x2="95" y2="146"/><line class="d-line" x1="345" y1="122" x2="345" y2="146"/>
+          <g>
+            <rect class="tok-q" x="35" y="146" width="120" height="18" rx="4"/><text class="d-s" x="95" y="159" text-anchor="middle">vector q</text>
+            <rect class="tok-p" x="285" y="146" width="120" height="18" rx="4"/><text class="d-s" x="345" y="159" text-anchor="middle">vector p (stored)</text>
+          </g>
+          <path class="d-line" d="M95 164 L95 190 L200 190 M345 164 L345 190 L240 190"/>
+          <circle class="d-enc" cx="220" cy="190" r="16"/><text class="d-t" x="220" y="195" text-anchor="middle">·</text>
+          <text class="d-s" x="220" y="222" text-anchor="middle">score = q · p    (tiny-embedder)</text>
+        </svg>
+        <figcaption>Bi-encoder: fast over millions of candidates.</figcaption>
+      </figure>
+      <figure class="panel" aria-label="Cross-encoder diagram">
+        <svg viewBox="0 0 440 230" role="img">
+          <title>Cross-encoder: query and passage in one sequence through one encoder</title>
+          <g transform="translate(20 20)">
+            <rect class="tok-sp" x="0" y="0" width="50" height="34" rx="6"/><text class="d-m" x="25" y="22" text-anchor="middle">CLS</text>
+            <rect class="tok-q" x="54" y="0" width="110" height="34" rx="6"/><text class="d-t" x="109" y="22" text-anchor="middle">query</text>
+            <rect class="tok-sp" x="168" y="0" width="50" height="34" rx="6"/><text class="d-m" x="193" y="22" text-anchor="middle">SEP</text>
+            <rect class="tok-p" x="222" y="0" width="128" height="34" rx="6"/><text class="d-t" x="286" y="22" text-anchor="middle">passage</text>
+            <rect class="tok-sp" x="354" y="0" width="46" height="34" rx="6"/><text class="d-m" x="377" y="22" text-anchor="middle">SEP</text>
+          </g>
+          <line class="d-line" x1="220" y1="54" x2="220" y2="78"/>
+          <rect class="d-enc" x="20" y="78" width="400" height="44" rx="10"/>
+          <text class="d-t" x="220" y="98" text-anchor="middle">one encoder (tiny-bert, 6 layers)</text>
+          <text class="d-s" x="220" y="114" text-anchor="middle">every query token attends to every passage token</text>
+          <line class="d-line" x1="45" y1="122" x2="45" y2="146"/>
+          <rect class="tok-sp" x="20" y="146" width="50" height="18" rx="4"/><text class="d-s" x="45" y="159" text-anchor="middle">H[CLS]</text>
+          <path class="d-line" d="M70 155 L150 155"/>
+          <rect class="d-box" x="150" y="143" width="90" height="24" rx="6"/><text class="d-s" x="195" y="159" text-anchor="middle">Linear → 1</text>
+          <path class="d-line" d="M240 155 L300 155"/>
+          <text class="d-t" x="306" y="160">score</text>
+          <text class="d-s" x="220" y="222" text-anchor="middle">one forward pass per (query, candidate) pair    (tiny-reranker)</text>
+        </svg>
+        <figcaption>Cross-encoder: slower, so it only reorders the first stage's top-k.</figcaption>
+      </figure>
+    </div>
+
+    <h2>One sequence for every modality</h2>
+    <p class="muted">The image and audio rerankers put the media into the same token sequence as the words. The media come
+      first, so padding the caption never moves them; RoPE runs over the whole joint sequence.</p>
+    <figure class="panel">
+      <svg viewBox="0 0 980 250" role="img" aria-label="Joint token sequences for text, image and audio">
+        <title>Token sequences of the three rerankers</title>
+        <defs>
+          <g id="cls"><rect class="tok-sp" width="44" height="30" rx="5"/><text class="d-m" x="22" y="20" text-anchor="middle">CLS</text></g>
+          <g id="sep"><rect class="tok-sp" width="44" height="30" rx="5"/><text class="d-m" x="22" y="20" text-anchor="middle">SEP</text></g>
+        </defs>
+        <text class="d-t" x="0" y="40">text</text>
+        <g transform="translate(70 20)">
+          <use href="#cls"/>
+          <rect class="tok-q" x="48" y="0" width="170" height="30" rx="5"/><text class="d-s" x="133" y="19" text-anchor="middle">query tokens (BPE)</text>
+          <use href="#sep" x="222"/>
+          <rect class="tok-p" x="270" y="0" width="330" height="30" rx="5"/><text class="d-s" x="435" y="19" text-anchor="middle">passage tokens (BPE)</text>
+          <use href="#sep" x="604"/>
+          <rect class="tok-pad" x="652" y="0" width="120" height="30" rx="5"/><text class="d-s" x="712" y="19" text-anchor="middle">PAD (masked)</text>
+          <text class="d-s" x="790" y="19">≤ 192 tokens</text>
+        </g>
+        <text class="d-t" x="0" y="120">image</text>
+        <g transform="translate(70 100)">
+          <use href="#cls"/>
+          <g transform="translate(48 0)">
+            <rect class="tok-m" x="0" y="0" width="300" height="30" rx="5"/>
+            <g class="d-line" style="stroke-opacity:.5">
+              <line x1="37" y1="0" x2="37" y2="30"/><line x1="75" y1="0" x2="75" y2="30"/><line x1="112" y1="0" x2="112" y2="30"/>
+              <line x1="150" y1="0" x2="150" y2="30"/><line x1="187" y1="0" x2="187" y2="30"/><line x1="225" y1="0" x2="225" y2="30"/><line x1="262" y1="0" x2="262" y2="30"/>
+            </g>
+            <text class="d-s" x="150" y="48" text-anchor="middle">64 patches: 96 px picture, 12 × 12 squares → Conv2d + 2-D position + type</text>
+          </g>
+          <rect class="tok-q" x="352" y="0" width="200" height="30" rx="5"/><text class="d-s" x="452" y="19" text-anchor="middle">caption tokens</text>
+          <use href="#sep" x="556"/>
+          <rect class="tok-pad" x="604" y="0" width="90" height="30" rx="5"/><text class="d-s" x="649" y="19" text-anchor="middle">PAD</text>
+        </g>
+        <text class="d-t" x="0" y="200">audio</text>
+        <g transform="translate(70 180)">
+          <use href="#cls"/>
+          <g transform="translate(48 0)">
+            <rect class="tok-m" x="0" y="0" width="420" height="30" rx="5"/>
+            <g class="d-line" style="stroke-opacity:.5">
+              <line x1="0" y1="15" x2="420" y2="15"/><line x1="52" y1="0" x2="52" y2="30"/><line x1="105" y1="0" x2="105" y2="30"/>
+              <line x1="157" y1="0" x2="157" y2="30"/><line x1="210" y1="0" x2="210" y2="30"/><line x1="262" y1="0" x2="262" y2="30"/>
+              <line x1="315" y1="0" x2="315" y2="30"/><line x1="367" y1="0" x2="367" y2="30"/>
+            </g>
+            <text class="d-s" x="210" y="48" text-anchor="middle">124 patches: 20 s log-mel (64 mels × 496 frames at 25 / s), 16 × 16 rectangles</text>
+          </g>
+          <rect class="tok-q" x="472" y="0" width="200" height="30" rx="5"/><text class="d-s" x="572" y="19" text-anchor="middle">caption tokens</text>
+          <use href="#sep" x="676"/>
+          <rect class="tok-pad" x="724" y="0" width="90" height="30" rx="5"/><text class="d-s" x="769" y="19" text-anchor="middle">PAD</text>
+        </g>
+      </svg>
+      <figcaption>Blue: words (tiny-bert's byte-level BPE and embeddings). Orange: the passage. Green: media patches, embedded
+        from scratch. In every case the score is a Linear layer on the final [CLS] vector.</figcaption>
+    </figure>
+
+    <h2>Listwise training</h2>
+    <p class="muted">Each query comes with its positive and 7 hard negatives: BM25's best wrong passages for text,
+      tiny-embedder's nearest wrong pictures or sounds for image and audio. The 8 scores go through a softmax and the loss
+      is −log p(positive). Easy negatives teach little; hard ones are what a first stage actually gets wrong.</p>
+    <figure class="panel">
+      <svg viewBox="0 0 900 200" role="img" aria-label="Listwise softmax loss over one positive and seven negatives">
+        <title>Listwise softmax cross-entropy</title>
+        <text class="d-t" x="0" y="24">1 query × 8 candidates</text>
+        <g transform="translate(0 40)">
+          <rect class="tok-p" x="0" y="0" width="150" height="16" rx="3" style="stroke:var(--good);fill:var(--good);fill-opacity:.2"/><text class="d-s" x="160" y="12">positive</text>
+          <rect class="d-box" x="0" y="20" width="150" height="16" rx="3"/><text class="d-s" x="160" y="32">hard negative 1</text>
+          <rect class="d-box" x="0" y="40" width="150" height="16" rx="3"/><text class="d-s" x="160" y="52">hard negative 2</text>
+          <text class="d-s" x="60" y="72">⋮</text>
+          <rect class="d-box" x="0" y="82" width="150" height="16" rx="3"/><text class="d-s" x="160" y="94">hard negative 7</text>
+        </g>
+        <path class="d-line" d="M265 100 L320 100"/>
+        <rect class="d-enc" x="320" y="70" width="140" height="60" rx="10"/>
+        <text class="d-t" x="390" y="97" text-anchor="middle">cross-encoder</text><text class="d-s" x="390" y="114" text-anchor="middle">8 scores</text>
+        <path class="d-line" d="M460 100 L510 100"/>
+        <rect class="d-box" x="510" y="80" width="90" height="40" rx="8"/><text class="d-t" x="555" y="105" text-anchor="middle">softmax</text>
+        <path class="d-line" d="M600 100 L630 100"/>
+        <g transform="translate(640 40)">
+          <rect class="bar-pos" x="0" y="0" width="120" height="14" rx="3"/>
+          <rect class="bar-neg" x="0" y="20" width="34" height="14" rx="3"/>
+          <rect class="bar-neg" x="0" y="40" width="20" height="14" rx="3"/>
+          <rect class="bar-neg" x="0" y="60" width="12" height="14" rx="3"/>
+          <rect class="bar-neg" x="0" y="80" width="8" height="14" rx="3"/>
+          <rect class="bar-neg" x="0" y="100" width="6" height="14" rx="3"/>
+          <text class="d-s" x="128" y="12">p(positive)</text>
+        </g>
+        <text class="d-t" x="640" y="180">loss = −log p(positive)</text>
+      </svg>
+    </figure>
+  </section>
+
+  <section id="results">
+    <h2>Benchmark</h2>
+    <p class="muted">Each reranker is trained alone, then tested on held-out data it never saw. "Random init" is the same
+      cross-encoder, same tokenizer, same training, without tiny-bert's pre-training. MiniLM-L6 is a public reference,
+      much bigger and pre-trained on far more data (and on MS MARCO itself), shown for scale.</p>
+    <div id="tables"><p class="empty">Loading the measured results…</p></div>
+    <div class="plots" id="plots"></div>
+  </section>
+
+  <section id="start">
+    <h2>Quick start</h2>
+<pre>git clone https://github.com/benisalla/tiny-reranker && cd tiny-reranker
+uv venv --python 3.13 .venv && uv pip install -e ".[data,bench,test]"
+python scripts/prepare_data.py --modality text
+python scripts/train.py --modality text --bert_ckpt path/to/tiny-bert/pretrain.pt
+bash scripts/benchmark.sh              # every model, the benchmark, the graphs</pre>
+<pre>from tiny_reranker import TextReranker, ImageReranker, AudioReranker
+
+r = TextReranker.load("checkpoints/text.pt")
+r.rerank("who wrote hamlet?", passages, top_k=5)     # [(index, score), ...] best first
+r.score(queries, passages)                           # one score per pair
+
+ImageReranker.load("checkpoints/image.pt").rerank("a dog runs on the beach", images, top_k=5)
+AudioReranker.load("checkpoints/audio.pt").rerank("rain on a tin roof", audios, top_k=5)</pre>
+  </section>
+
+  <section>
+    <h2>Family</h2>
+    <p><a href="https://github.com/benisalla/tiny-bert">tiny-bert</a> (encoder + BPE) ·
+      <a href="https://github.com/benisalla/tiny-embedder">tiny-embedder</a> (first stage) ·
+      <strong>tiny-reranker</strong> (second stage) ·
+      <a href="https://github.com/benisalla/tiny-nn-search">tiny-nn-search</a> (vector and BM25 search) ·
+      <a href="https://github.com/benisalla/tiny-rag">tiny-rag</a> (all of them + a small LLM)</p>
+  </section>
+
+  <footer><p>tiny-reranker · a learning project · data: MS MARCO (sentence-transformers/msmarco-bm25, v1.1 dev), SQuAD v1.1,
+    BeIR SciFact, Flickr30k (Karpathy split), Clotho v2</p></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const f3 = (v) => (v == null ? "–" : v.toFixed(3));
+const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+function deltaCell(v, base) {
+  if (v == null) return "<td class='num'>–</td>";
+  const d = v - base, cls = d > 0.0005 ? "up" : d < -0.0005 ? "down" : "";
+  return `<td class="num ${cls}">${f3(v)} <span class="muted">(${d >= 0 ? "+" : ""}${d.toFixed(3)})</span></td>`;
+}
+
+function textTables(r) {
+  const label = (n) => (r.names && r.names[n]) || n;
+  const keys = ["mrr@10", "ndcg@10", "recall@1", "recall@5"];
+  let html = "";
+  for (const [name, set] of Object.entries(r.text)) {
+    html += `<h3 style="margin-top:28px">${esc(set.label)} <span class="muted" style="font-weight:400;font-size:.9rem">${set.queries} queries · ${set.passages.toLocaleString()} passages · rerank top-${set.k}</span></h3>`;
+    html += "<div class='scroll'><table><tr><th>Ranking</th>" + keys.map((k) => `<th>${k.replace("recall", "R")}</th>`).join("") + "</tr>";
+    for (const [stage, base] of Object.entries(set.first_stage)) {
+      html += `<tr class="stage"><td>${esc(label(stage))} alone <span class="muted">(R@100 ${f3(base["recall@100"])})</span></td>` + keys.map((k) => `<td class="num">${f3(base[k])}</td>`).join("") + "</tr>";
+      for (const [m, v] of Object.entries((set.reranked || {})[stage] || {}))
+        html += `<tr><td>&nbsp;&nbsp;+ ${esc(label(m))}</td>` + keys.map((k) => deltaCell(v[k], base[k])).join("") + "</tr>";
+    }
+    html += "</table></div>";
+  }
+  return html;
+}
+
+function mediaTable(r, m, title) {
+  const label = (n) => (r.names && r.names[n]) || n;
+  const s = r[m], keys = ["recall@1", "recall@5", "recall@10"];
+  const base = s.first_stage.embedder;
+  let html = `<h3 style="margin-top:28px">${title} <span class="muted" style="font-weight:400;font-size:.9rem">${s.queries} captions · ${s.media} candidates · rerank top-${s.k}</span></h3>`;
+  html += "<div class='scroll'><table><tr><th>Ranking</th>" + keys.map((k) => `<th>${k.replace("recall", "R")}</th>`).join("") + "</tr>";
+  html += "<tr class='stage'><td>tiny-embedder alone</td>" + keys.map((k) => `<td class="num">${f3(base[k])}</td>`).join("") + "</tr>";
+  for (const [n, v] of Object.entries(s.reranked)) html += `<tr><td>&nbsp;&nbsp;+ ${esc(label(n))}</td>` + keys.map((k) => deltaCell(v[k], base[k])).join("") + "</tr>";
+  return html + "</table></div>";
+}
+
+function latencyTable(r) {
+  const label = (n) => (r.names && r.names[n]) || n;
+  let html = "<h3 style='margin-top:28px'>Latency per query</h3><div class='scroll'><table><tr><th>Model</th><th>Candidates</th><th>MPS (M5)</th><th>CPU</th><th>Parameters</th></tr>";
+  for (const [n, v] of Object.entries(r.latency)) {
+    const p = r.models && r.models[n] ? (r.models[n].params / 1e6).toFixed(1) + "M" : "–";
+    html += `<tr><td>${esc(label(n))}</td><td class="num">${v.candidates}</td><td class="num">${v.mps ? v.mps.toFixed(0) + " ms" : "–"}</td><td class="num">${v.cpu ? v.cpu.toFixed(0) + " ms" : "–"}</td><td class="num">${p}</td></tr>`;
+  }
+  return html + "</table></div>";
+}
+
+async function results() {
+  try {
+    const r = await (await fetch("assets/results.json")).json();
+    let html = "";
+    if (r.text) html += textTables(r);
+    if (r.image && r.image.reranked) html += mediaTable(r, "image", "Flickr30k test · caption → picture");
+    if (r.audio && r.audio.reranked) html += mediaTable(r, "audio", "Clotho test · caption → sound");
+    if (r.latency) html += latencyTable(r);
+    $("tables").innerHTML = html || "<p class='empty'>No results published yet.</p>";
+    const plots = [["text_benchmark.png", "MRR@10 before and after reranking on the text test sets"],
+                   ["media_benchmark.png", "Image and audio recall before and after reranking"],
+                   ["training_text.png", "Text reranker training: loss and validation MRR, tiny-bert init vs random init"],
+                   ["training_image.png", "Image reranker training curves"], ["training_audio.png", "Audio reranker training curves"],
+                   ["latency.png", "Latency per query on MPS and CPU"]];
+    for (const [src, alt] of plots) {
+      const img = new Image();
+      img.className = "plot"; img.alt = alt; img.loading = "lazy"; img.src = "assets/plots/" + src;
+      img.onerror = () => img.remove();
+      $("plots").appendChild(img);
+    }
+  } catch (e) {
+    $("tables").innerHTML = "<p class='empty'>The results file (assets/results.json) could not be loaded. Serve this folder over HTTP, or run scripts/evaluate_all.py.</p>";
+  }
+}
+results();
+</script>
+</body>
+</html>
