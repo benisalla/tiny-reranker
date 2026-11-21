@@ -148,7 +148,7 @@ def media_split(src, modality, split, out, cfg, rng):
     else:
         mel = np.load(os.path.join(src, f"{split}_mel.npy"), mmap_mode="r")  # all clips back to back, (frames, n_mels)
         from tiny_reranker.audio import pool_and_fit
-        media = np.stack([pool_and_fit(np.asarray(mel[r["offset"]:r["offset"] + r["frames"]]).T, cfg).numpy()
+        media = np.stack([pool_and_fit(np.array(mel[r["offset"]:r["offset"] + r["frames"]]).T, cfg).numpy()
                           for r in rows]).astype(np.float16)  # (N, n_mels, n_frames)
     caps = [(c, i) for i, r in enumerate(rows) for c in r["captions"]]
     if split != "train":
