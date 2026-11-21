@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>tiny-reranker · second-stage rerankers</title>
 <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<meta name="theme-color" content="#FF6B5A">
 <meta name="description" content="Small cross-encoder rerankers for text, image and audio, trained from scratch in PyTorch on top of tiny-bert.">
 <style>
   :root {
@@ -152,6 +155,16 @@
   .ex-cand figcaption { margin-top: 3px; line-height: 1.35; overflow-wrap: anywhere; }
   @media (max-width: 760px) { .ex-cols { grid-template-columns: 1fr; } }
 
+  .arch-figure figure { margin: 28px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+  .arch-figure img { display: block; width: 100%; min-width: 640px; height: auto; }
+  .arch-figure figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 10px; }
+  .arch-figure .arch-dark { display: none; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .arch-figure .arch-light { display: none; }
+    :root:not([data-theme="light"]) .arch-figure .arch-dark { display: block; }
+  }
+  :root[data-theme="dark"] .arch-figure .arch-light { display: none; }
+  :root[data-theme="dark"] .arch-figure .arch-dark { display: block; }
 </style>
 </head>
 <body>
@@ -176,6 +189,14 @@
         <p>A caption and 124 log-mel patches in one transformer. Trained on Clotho against tiny-embedder's nearest wrong sounds.</p></div>
     </div>
   </section>
+<section class="arch-figure" id="diagram" aria-label="tiny-reranker architecture">
+  <figure>
+    <img class="arch-light" src="assets/architecture.svg" alt="tiny-reranker architecture diagram (Excalidraw)">
+    <img class="arch-dark" src="assets/architecture-dark.svg" alt="tiny-reranker architecture diagram (Excalidraw)">
+    <figcaption>The architecture, drawn with Excalidraw · <a href="architecture.excalidraw" download>download the .excalidraw source</a> to open and edit it on excalidraw.com</figcaption>
+  </figure>
+</section>
+
 
   <section id="how">
     <h2>Two readers</h2>
