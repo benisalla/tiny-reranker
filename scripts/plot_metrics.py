@@ -7,6 +7,7 @@ Graphs from the training logs (checkpoints/*.metrics.jsonl) and the benchmark (d
     text_benchmark.png        MRR@10 on every text test set: first stage alone, then reranked by each model
     media_benchmark.png       image / audio R@1, R@5, R@10: tiny-embedder alone, then reranked
     latency.png               ms per query on MPS and CPU
+    ../results.md             the same numbers as markdown tables (pasted into the README)
 """
 import argparse
 import json
@@ -159,6 +160,44 @@ def latency(res, out):
     save(fig, out, "latency.png")
 
 
+def markdown(res, path):
+    """results.json -> markdown tables (first stage, then each reranker with the change)."""
+    names = res.get("names", {})
+    out = []
+    keys = ["mrr@10", "ndcg@10", "recall@1", "recall@5"]
+    for name, t in res.get("text", {}).items():
+        out += [f"**{t['label']}** ({t['queries']} queries, {t['passages']:,} passages, rerank top-{t['k']})", "",
+                "| | " + " | ".join(k.replace("recall", "R") for k in keys) + " |", "|---" * (len(keys) + 1) + "|"]
+        for stage, base in t["first_stage"].items():
+            out.append(f"| {names.get(stage, stage)} alone | " + " | ".join(f"{base[k]:.3f}" for k in keys) + " |")
+            for m, v in t["reranked"].get(stage, {}).items():
+                out.append(f"| + {names.get(m, m)} | " + " | ".join(f"{v[k]:.3f} ({v[k] - base[k]:+.3f})" for k in keys) + " |")
+        out.append("")
+    for m in ("image", "audio"):
+        r = res.get(m)
+        if not r or not r.get("reranked"):
+            continue
+        ks = ["recall@1", "recall@5", "recall@10"]
+        base = r["first_stage"]["embedder"]
+        title = "Flickr30k test, caption -> picture" if m == "image" else "Clotho test, caption -> sound"
+        out += [f"**{title}** ({r['queries']} captions, {r['media']} candidates, rerank tiny-embedder's top-{r['k']})", "",
+                "| | R@1 | R@5 | R@10 |", "|---|---|---|---|",
+                "| tiny-embedder alone | " + " | ".join(f"{base[k]:.3f}" for k in ks) + " |"]
+        for n, v in r["reranked"].items():
+            out.append(f"| + {names.get(n, n)} | " + " | ".join(f"{v[k]:.3f} ({v[k] - base[k]:+.3f})" for k in ks) + " |")
+        out.append("")
+    if res.get("latency"):
+        out += ["| Latency per query | candidates | MPS | CPU | params |", "|---|---|---|---|---|"]
+        for n, v in res["latency"].items():
+            p = res.get("models", {}).get(n, {}).get("params")
+            ms = lambda d: f"{v[d]:.0f} ms" if d in v else "-"  # noqa: E731
+            out.append(f"| {names.get(n, n)} | {v['candidates']} | {ms('mps')} | {ms('cpu')} | "
+                       + (f"{p / 1e6:.1f}M" if p else "-") + " |")
+    with open(path, "w") as f:
+        f.write("\n".join(out) + "\n")
+    print(f"  {path}")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ckpt_dir", default="checkpoints")
@@ -172,6 +211,8 @@ def main():
     text_benchmark(res, args.out)
     media_benchmark(res, args.out)
     latency(res, args.out)
+    if res:
+        markdown(res, os.path.join(os.path.dirname(args.out.rstrip("/")), "results.md"))
 
 
 if __name__ == "__main__":

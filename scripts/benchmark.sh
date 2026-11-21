@@ -6,7 +6,7 @@
 #
 # Needs: tiny-bert's pre-trained checkpoint (BERT=...), and for image / audio tiny-embedder's data + final models
 # (TINY_EMBEDDER=~/personal/tiny-embedder, see tiny_reranker/embedder.py). Long runs share the GPU through
-# ~/personal/gpu_slot.py when it exists.
+# ~/personal/gpu_slot.py when it exists (every GPU job: training, mining, evaluation). One job at a time.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python}
@@ -41,7 +41,7 @@ for m in image audio; do
     fi
     if [ -f "$EMB/checkpoints/$m.DONE" ] && [ -f "data/$m/test.npz" ]; then
         $PY -c "import numpy as np,sys; sys.exit('topk' in np.load('data/$m/test.npz'))" && \
-            $PY scripts/prepare_data.py --modality $m --mine > "$LOGS/mine_$m.log" 2>&1
+            $SLOT $PY scripts/prepare_data.py --modality $m --mine > "$LOGS/mine_$m.log" 2>&1
     fi
 done
 
@@ -61,6 +61,6 @@ for m in image audio; do
 done
 
 stage "benchmark every model on the same held-out data"
-$PY scripts/evaluate_all.py --ckpt_dir "$CKPT" $LIMIT --out "$SITE/assets/results.json" > "$LOGS/evaluate_all.log" 2>&1
+$SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" $LIMIT --out "$SITE/assets/results.json" > "$LOGS/evaluate_all.log" 2>&1
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots"
 stage "done"

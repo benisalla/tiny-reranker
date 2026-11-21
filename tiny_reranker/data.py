@@ -78,26 +78,30 @@ class TokenStore:
         return self.flat[self.offsets[i]:self.offsets[i + 1]].tolist()
 
     def save(self, path):
-        np.savez(path, flat=self.flat, offsets=self.offsets)
+        path = str(path)
+        np.save(path[:-4] + ".flat.npy", self.flat)
+        np.save(path[:-4] + ".offsets.npy", self.offsets)
+        open(path, "w").close()  # marker: the two arrays next to it are complete
 
     @classmethod
     def load(cls, path):
-        z = np.load(path)
-        return cls(flat=z["flat"], offsets=z["offsets"])
+        path = str(path)
+        return cls(flat=np.load(path[:-4] + ".flat.npy", mmap_mode="r"), offsets=np.load(path[:-4] + ".offsets.npy"))
 
 
-def tokenize_cached(tok, texts, cache_path, max_tokens=None):
-    """encode_many once, then reuse data/.../<name>.<tokenizer hash>.npz."""
+def tokenize_cached(tok, texts_fn, cache_path, max_tokens=None):
+    """
+    encode_many once, then reuse data/.../<name>.<tokenizer hash>.npz (memory-mapped, not loaded).
+    texts_fn() returns the texts: only called when the cache does not exist yet.
+    """
     key = hashlib.md5(json.dumps(tok.to_dict()["merges"]).encode()).hexdigest()[:10]
     path = f"{cache_path}.{key}.npz"
-    if os.path.exists(path):
-        return TokenStore.load(path)
-    seqs = tok.encode_many(texts)
-    if max_tokens:
-        seqs = [s[:max_tokens] for s in seqs]
-    store = TokenStore(seqs)
-    store.save(path)
-    return store
+    if not os.path.exists(path):
+        seqs = tok.encode_many(texts_fn())
+        if max_tokens:
+            seqs = [s[:max_tokens] for s in seqs]
+        TokenStore(seqs).save(path)
+    return TokenStore.load(path)
 
 
 class TextListwiseData:
@@ -118,10 +122,13 @@ class TextListwiseData:
         rows = load_jsonl(os.path.join(folder, f"{split}.jsonl"))
         self.pos = [r["pos"] for r in rows]
         self.negs = [r["negs"] for r in rows]
-        with open(os.path.join(folder, "passages.jsonl"), encoding="utf-8") as f:
-            passages = [json.loads(line) for line in f]
+
+        def passages():
+            with open(os.path.join(folder, "passages.jsonl"), encoding="utf-8") as f:
+                return [json.loads(line) for line in f]
+
         self.passages = tokenize_cached(tok, passages, os.path.join(folder, "passages"), max_tokens=max_len)
-        self.queries = tokenize_cached(tok, [r["query"] for r in rows], os.path.join(folder, f"{split}_queries"), 64)
+        self.queries = tokenize_cached(tok, lambda: [r["query"] for r in rows], os.path.join(folder, f"{split}_queries"), 64)
 
     def __len__(self):
         return len(self.pos)
@@ -181,7 +188,7 @@ class MediaListwiseData:
     def __init__(self, path, tok, max_len=64, image_size=None):
         z = np.load(path, allow_pickle=False)
         self.tok, self.image_size = tok, image_size
-        self.media = torch.from_numpy(np.load(path.replace(".npz", "_media.npy")))
+        self.media = np.load(path.replace(".npz", "_media.npy"), mmap_mode="r")  # on disk, read per batch
         self.captions = [str(c) for c in z["captions"]]
         self.media_of = z["media_of_caption"].astype(np.int64)  # (C,)
         self.hard_negs = z["hard_negs"].astype(np.int64) if "hard_negs" in z else None  # (C, K)
@@ -209,9 +216,11 @@ class MediaListwiseData:
     def batch(self, ix, n_negatives, device, rng=random):
         cands = [[int(self.media_of[i])] + self.negatives(i, n_negatives, rng) for i in ix]
         idx = self.tok.pad([self.seqs[i] for i in ix], device)
-        media = self.media[torch.tensor(cands)]  # (b, n, ...)
+        media = self.media[np.array(cands).ravel()]  # (b * n, ...), read from the memory map
+        media = media.reshape(len(ix), -1, *media.shape[1:])  # (b, n, ...)
         if self.image_size:  # one random crop per batch while training (rng is random.Random), the center otherwise
             media = crop_images(media, self.image_size, train=isinstance(rng, random.Random), rng=rng)
+        media = torch.from_numpy(np.ascontiguousarray(media))
         return idx, media.to(device), torch.zeros(len(ix), dtype=torch.long, device=device)
 
     def random_batch(self, batch_size, n_negatives, device, rng=random):
