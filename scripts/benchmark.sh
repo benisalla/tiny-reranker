@@ -11,6 +11,8 @@
 # (TINY_EMBEDDER=~/personal/tiny-embedder, see tiny_reranker/embedder.py; QUICK=1 uses the models of its own QUICK
 # run in /tmp/tiny-embedder-quick). Long runs share the GPU through ~/personal/gpu_slot.py when it exists (every
 # GPU job: training, mining, evaluation). One job at a time.
+# NO_BERT=1: tiny-bert is not trained yet: text, image, audio only, random init (tiny-bert's tokenizer), no *_scratch
+# copies (they would be the same models).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=${PY:-.venv/bin/python}
@@ -35,6 +37,7 @@ else
     EVAL_EVERY=500; LIMIT=""; DEV=""; MEDIA_LIMIT=""; MINE_DEV=""
 fi
 mkdir -p "$CKPT" "$LOGS" "$SITE/assets/plots"
+INIT=bert; [ "${NO_BERT:-0}" = "1" ] && INIT=scratch
 steps() { echo "--max_iters $1 --lr_decay_iters $1 --eval_interval $EVAL_EVERY --out_dir $CKPT --data_dir $DATA --bert_ckpt $BERT $DEV"; }
 stage() { echo; echo "== $(date +%H:%M) $*"; }
 train() {  # train <name> <modality> <init> <steps> [flags...]
@@ -62,8 +65,8 @@ done
 $PY scripts/prepare_data.py --summary --out "$DATA" > "$LOGS/data_summary.log" 2>&1
 
 stage "text: tiny-bert init, then random init (listwise, 1 positive + 7 BM25 negatives)"
-train text text bert $TEXT_STEPS
-train text_scratch text scratch $TEXT_STEPS
+train text text $INIT $TEXT_STEPS
+[ "$INIT" = scratch ] || train text_scratch text scratch $TEXT_STEPS
 [ "${QUICK:-0}" = "1" ] || touch "$CKPT/text.DONE"
 
 for m in image audio; do
@@ -71,8 +74,8 @@ for m in image audio; do
         || { echo "   no $DATA/$m with tiny-embedder hard negatives yet: skipped"; continue; }
     S=$([ $m = image ] && echo $IMAGE_STEPS || echo $AUDIO_STEPS)
     stage "$m: tiny-bert init, then random init (1 positive + 7 tiny-embedder hard negatives)"
-    train $m $m bert $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
-    train ${m}_scratch $m scratch $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
+    train $m $m $INIT $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
+    [ "$INIT" = scratch ] || train ${m}_scratch $m scratch $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
     [ "${QUICK:-0}" = "1" ] || touch "$CKPT/$m.DONE"
 done
 if [ "${QUICK:-0}" = "1" ]; then for n in text image audio; do [ -f "$CKPT/$n.pt" ] && touch "$CKPT/$n.DONE"; done; fi
