@@ -74,4 +74,6 @@ stage "done"
 if [ "${QUICK:-0}" != "1" ]; then
     stage "publish the finished checkpoints"
     $PY scripts/publish_models.py --checkpoints "$CKPT" $([ "${RELEASE:-0}" = "1" ] && echo --release)
+    stage "website examples: the finished rerankers' order next to the first stage's (CPU)"
+    $PY scripts/export_examples.py --ckpt_dir "$CKPT"
 fi

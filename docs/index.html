@@ -82,13 +82,83 @@
   .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; text-decoration: none; color: var(--ink); }
   .brand img { display: block; width: 32px; height: 32px; }
   .hero-logo { display: block; width: 88px; height: 88px; margin: 8px 0 18px; filter: drop-shadow(0 8px 18px rgb(0 0 0 / .14)); }
+
+  /* examples: real test data, and the model's answers once it is trained (scripts/export_examples.py) */
+  .ex-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; }
+  .ex-tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 0.9rem; }
+  .ex-tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .ex-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .ex-panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .ex-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 16px; }
+  .ex-head p { margin: 0; color: var(--ink-2); font-size: 0.93rem; max-width: 700px; }
+  .ex-title { display: flex; gap: 12px; align-items: flex-start; min-width: 0; flex: 1 1 420px; }
+  .ex-title h3 { margin: 0 0 2px; font-size: 1.05rem; }
+  .ex-icon { width: 30px; height: 30px; flex: none; display: block; }
+  .ex-sub { display: flex; align-items: center; gap: 10px; }
+  .ex-sub .ex-icon { width: 26px; height: 26px; }
+  .ex-status { white-space: nowrap; font-size: 0.76rem; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--line); color: var(--muted); }
+  .ex-status.on { color: var(--good); border-color: var(--good); }
+  .ex-panel h4 { margin: 26px 0 12px; font-size: 1rem; }
+  .ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 14px; }
+  .ex-grid.g2 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+  .ex-grid.g4 { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+  .ex-item { min-width: 0; margin: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .ex-item > img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 8px; display: block; background: var(--line); }
+  .ex-kicker { font-size: 0.72rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .ex-text { font-size: 0.9rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
+  .ex-text.q { font-weight: 600; }
+  .ex-passage { font-size: 0.85rem; color: var(--ink-2); line-height: 1.5; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+  .ex-item audio { width: 100%; height: 36px; }
+  .ex-item details { font-size: 0.82rem; color: var(--ink-2); }
+  .ex-item details summary { cursor: pointer; color: var(--muted); }
+  .ex-item details ul { margin: 6px 0 0; padding-left: 18px; }
+  .ex-pending { margin: auto 0 0; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; font-size: 0.8rem; color: var(--muted); line-height: 1.4; }
+  .ex-pending strong { color: var(--ink-2); font-weight: 600; }
+  .ex-results { margin-top: auto; border-top: 1px solid var(--line); padding-top: 8px; min-width: 0; }
+  .ex-results ol { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 5px; font-size: 0.84rem; line-height: 1.4; }
+  .ex-results li { display: grid; grid-template-columns: 1.3em minmax(0, 1fr) auto; gap: 6px; align-items: baseline; overflow-wrap: anywhere; }
+  .ex-results .m { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .ex-results li.yes .m { color: var(--good); font-weight: 700; }
+  .ex-results .s { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.78rem; }
+  .ex-row { display: grid; grid-template-columns: minmax(0, 240px) minmax(0, 1fr); gap: 16px; align-items: start; padding: 16px 0; border-top: 1px solid var(--line); }
+  .ex-row:first-of-type { border-top: 0; padding-top: 0; }
+  .ex-row > div { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ex-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
+  .ex-strip figure { margin: 0; min-width: 0; font-size: 0.75rem; color: var(--ink-2); text-align: center; }
+  .ex-strip img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 8px; display: block; border: 2px solid transparent; background: var(--line); }
+  .ex-strip figure.yes img { border-color: var(--good); }
+  .ex-strip figure.no img { border-color: var(--bad); }
+  .ex-strip figure.query img { border-color: var(--accent); }
+  .ex-strip figcaption { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .ex-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 8px; }
+  .ex-clips > div { border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 0.8rem; color: var(--ink-2); min-width: 0; }
+  .ex-clips > div.yes { border-color: var(--good); }
+  .ex-clips audio { display: block; width: 100%; height: 36px; margin-top: 6px; }
+  @media (max-width: 600px) { .ex-row { grid-template-columns: 1fr; } .ex-panel { padding: 14px; } .ex-strip { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); gap: 6px; } .ex-grid.pics, .ex-grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .ex-grid.pics .ex-item { padding: 8px; } }
+  .ex-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ex-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+  .ex-list li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 0.85rem; line-height: 1.45; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+  .ex-list li.yes { border-color: var(--good); }
+  .ex-list .m { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ex-list li.yes .m { color: var(--good); }
+  .ex-list .t { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink-2); }
+  .ex-list .s { font-size: 0.76rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ex-move.up { color: var(--good); } .ex-move.down { color: var(--bad); }
+  .ex-cand { display: grid; grid-template-columns: repeat(4, minmax(0, 112px)); gap: 8px; }
+  .ex-cand figure { margin: 0; min-width: 0; font-size: 0.76rem; color: var(--ink-2); text-align: center; }
+  .ex-cand img { width: 100%; aspect-ratio: 1; height: auto; object-fit: cover; border-radius: 8px; display: block; border: 3px solid transparent; background: var(--line); }
+  .ex-cand figure.yes img { border-color: var(--good); }
+  .ex-cand figure.yes figcaption { color: var(--good); font-weight: 600; }
+  .ex-cand figcaption { margin-top: 3px; line-height: 1.35; overflow-wrap: anywhere; }
+  @media (max-width: 760px) { .ex-cols { grid-template-columns: 1fr; } }
+
 </style>
 </head>
 <body>
 <main>
   <header class="top">
     <a class="brand" href="#"><img src="assets/logo.svg" alt=""><span>tiny-reranker</span></a>
-    <nav><a href="#how">How</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
+    <nav><a href="#how">How</a><a href="#examples">Examples</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
   </header>
 
   <section class="hero">
@@ -249,6 +319,15 @@
     </figure>
   </section>
 
+  <section id="examples">
+    <h2>Examples</h2>
+    <p class="muted">Real queries of the test sets, never used for training, with the candidates a first stage hands to
+      the reranker and the right one marked. Once a reranker is trained, its own order appears next to the first
+      stage's, written by <code>scripts/export_examples.py</code>. Nothing here is picked after looking at the reranker's output or made up.</p>
+    <div class="ex-tabs" id="ex-tabs" role="tablist" aria-label="Example sets"></div>
+    <div id="ex-panels"><div class="ex-panel"><p class="muted" style="margin:0">Loading examples…</p></div></div>
+  </section>
+
   <section id="results">
     <h2>Benchmark</h2>
     <p class="muted">Each reranker is trained alone, then tested on held-out data it never saw. "Random init" is the same
@@ -383,6 +462,62 @@ async function results() {
   }
 }
 results();
+</script>
+<script src="assets/examples.js"></script>
+<script>
+// examples: docs/assets/examples.js, written by scripts/export_examples.py (test data + the reranked order once trained)
+(() => {
+  const E = window.EXAMPLES, tabs = document.getElementById("ex-tabs"), panels = document.getElementById("ex-panels");
+  if (!E) { panels.innerHTML = '<div class="ex-panel"><p class="muted" style="margin:0">No examples yet: run <code>python scripts/export_examples.py</code>.</p></div>'; return; }
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const n = (v) => Number(v).toLocaleString("en-US");
+  const M = E.models || {};
+  const status = (m) => M[m]
+    ? `<span class="ex-status on">model output · ${esc(M[m].file)}${M[m].steps ? ` · ${n(M[m].steps)} steps` : ""}</span>`
+    : `<span class="ex-status">test data · reranker not trained yet</span>`;
+  const icon = (m) => `<img class="ex-icon" src="assets/icons/${m}.svg" alt="" width="30" height="30">`;
+  const head = (title, text, m) => `<div class="ex-head"><div class="ex-title">${icon(m)}<div><h3>${title}</h3><p>${text}</p></div></div>${status(m)}</div>`;
+  const pending = (what) => `<div class="ex-pending"><strong>Model results appear here after training.</strong> ${what}</div>`;
+  const player = (a) => !a ? '<p class="ex-pending">clip not exported (audio not in the local cache)</p>' :
+    `<audio controls preload="none">${a.ogg ? `<source src="${a.ogg}" type="audio/ogg">` : ""}${a.mp3 ? `<source src="${a.mp3}" type="audio/mpeg">` : ""}${a.wav ? `<source src="${a.wav}" type="audio/wav">` : ""}</audio>`;
+  const move = (from, to) => from === to ? "" : `<span class="ex-move ${from > to ? "up" : "down"}">${from > to ? "↑" : "↓"} from #${from}</span>`;
+  const check = (yes) => yes ? ' · <span style="color:var(--good)">✓ right</span>' : "";
+
+  const textPanel = () => head("Text · query → passages", "One query of each text test set, BM25's real top-5 (the right passage marked ✓). Each query is the first of a fixed random draw whose right passage BM25 ranks 2nd to 5th: the case a reranker is for.", "text") +
+    E.text.map((it, k) => `<div class="ex-row" style="grid-template-columns:1fr"><div>
+      <span class="ex-kicker">${esc(it.dataset)} · ${n(it.n_passages)} passages</span><p class="ex-text q">${esc(it.query)}</p>
+      <div class="ex-cols"><div><span class="ex-kicker">first stage · BM25 top-5</span><ol class="ex-list">${it.bm25.map((p, i) =>
+        `<li class="${p.match ? "yes" : ""}"><span class="m">${p.match ? "✓" : i + 1}</span><span class="t">${esc(p.text)}</span><span class="s">#${i + 1}</span></li>`).join("")}</ol></div>
+      <div><span class="ex-kicker">reranked</span>${it.reranked ? `<ol class="ex-list">${it.reranked.map((r, i) => { const p = it.bm25[r.bm25_rank - 1];
+        return `<li class="${p.match ? "yes" : ""}"><span class="m">${p.match ? "✓" : i + 1}</span><span class="t">${esc(p.text)}</span><span class="s">${r.score.toFixed(2)} ${move(r.bm25_rank, i + 1)}</span></li>`; }).join("")}</ol>`
+        : pending("The same five passages in the reranker's order, with its scores and how far each one moved.")}</div></div></div></div>`).join("");
+
+  const firstStage = (S) => S.first_stage === "tiny-embedder" ? "tiny-embedder's top-4 (the first stage)" : "the right one + 3 other test items drawn at random, in a random order (tiny-embedder's top-4 once its model is trained)";
+  const mediaPanel = (m, S, title, what) => head(title, `${n(S.n_media)} test ${what}. A caption and 4 candidates: ${firstStage(S)}. The right one is marked ✓.`, m) +
+    S.items.map((it) => {
+      const cell = (c, label) => m === "image"
+        ? `<figure class="${c.match ? "yes" : ""}"><img src="${c.media}" alt="${c.match ? "the right picture" : "another picture"}" loading="lazy" decoding="async" width="160" height="160"><figcaption>${label}</figcaption></figure>`
+        : `<div class="${c.match ? "yes" : ""}">${label}${player(c.media)}</div>`;
+      const wrap = (inner) => m === "image" ? `<div class="ex-cand">${inner}</div>` : `<div class="ex-clips">${inner}</div>`;
+      return `<div class="ex-row" style="grid-template-columns:1fr"><div><span class="ex-kicker">caption</span><p class="ex-text q">“${esc(it.caption)}”</p>
+        <div class="ex-cols"><div><span class="ex-kicker">candidates, first-stage order</span>${wrap(it.candidates.map((c, i) => cell(c, `#${i + 1}${check(c.match)}`)).join(""))}
+        </div><div><span class="ex-kicker">reranked</span>${it.reranked ? wrap(it.reranked.map((r, i) => cell(it.candidates[r.first_rank - 1], `#${i + 1} · ${r.score.toFixed(2)}${check(it.candidates[r.first_rank - 1].match)}<br>${move(r.first_rank, i + 1) || "same place"}`)).join(""))
+          : pending(`The same four ${what} in the reranker's order, with its scores.`)}</div></div></div></div>`;
+    }).join("");
+
+  const sets = [];
+  if (E.text) sets.push(["Text", textPanel]);
+  if (E.image) sets.push(["Pictures", () => mediaPanel("image", E.image, "Pictures · caption → picture (Flickr30k)", "pictures")]);
+  if (E.audio) sets.push(["Sounds", () => mediaPanel("audio", E.audio, "Sounds · caption → sound (Clotho)", "clips")]);
+  tabs.innerHTML = sets.map(([t], i) => `<button type="button" role="tab" id="ex-tab-${i}" aria-controls="ex-panel-${i}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${t}</button>`).join("");
+  panels.innerHTML = sets.map(([, f], i) => `<div class="ex-panel" role="tabpanel" id="ex-panel-${i}" aria-labelledby="ex-tab-${i}"${i ? " hidden" : ""}>${f()}</div>`).join("");
+  const btns = [...tabs.querySelectorAll("button")];
+  const show = (i) => btns.forEach((b, j) => { b.setAttribute("aria-selected", i === j); b.tabIndex = i === j ? 0 : -1; document.getElementById(`ex-panel-${j}`).hidden = i !== j; });
+  btns.forEach((b, i) => { b.onclick = () => show(i); b.onkeydown = (e) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (d) { const k = (i + d + btns.length) % btns.length; show(k); btns[k].focus(); }
+  }; });
+})();
 </script>
 </body>
 </html>
