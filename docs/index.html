@@ -47,6 +47,8 @@
   figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 8px; max-width: 760px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   @media (max-width: 760px) { .two { grid-template-columns: 1fr; } header.top nav a { margin-left: 12px; } }
+  .wide { overflow-x: auto; }
+  .wide svg { min-width: 720px; }
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
   img.plot { width: 100%; border-radius: var(--radius); border: 1px solid var(--line); background: #fcfcfb; display: block; }
   .plots { display: grid; gap: 16px; margin-top: 20px; }
@@ -154,7 +156,7 @@
     <p class="muted">The image and audio rerankers put the media into the same token sequence as the words. The media come
       first, so padding the caption never moves them; RoPE runs over the whole joint sequence.</p>
     <figure class="panel">
-      <svg viewBox="0 0 980 250" role="img" aria-label="Joint token sequences for text, image and audio">
+      <div class="wide"><svg viewBox="0 0 980 250" role="img" aria-label="Joint token sequences for text, image and audio">
         <title>Token sequences of the three rerankers</title>
         <defs>
           <g id="cls"><rect class="tok-sp" width="44" height="30" rx="5"/><text class="d-m" x="22" y="20" text-anchor="middle">CLS</text></g>
@@ -201,7 +203,7 @@
           <use href="#sep" x="676"/>
           <rect class="tok-pad" x="724" y="0" width="90" height="30" rx="5"/><text class="d-s" x="769" y="19" text-anchor="middle">PAD</text>
         </g>
-      </svg>
+      </svg></div>
       <figcaption>Blue: words (tiny-bert's byte-level BPE and embeddings). Orange: the passage. Green: media patches, embedded
         from scratch. In every case the score is a Linear layer on the final [CLS] vector.</figcaption>
     </figure>
@@ -211,7 +213,7 @@
       tiny-embedder's nearest wrong pictures or sounds for image and audio. The 8 scores go through a softmax and the loss
       is −log p(positive). Easy negatives teach little; hard ones are what a first stage actually gets wrong.</p>
     <figure class="panel">
-      <svg viewBox="0 0 900 200" role="img" aria-label="Listwise softmax loss over one positive and seven negatives">
+      <div class="wide"><svg viewBox="0 0 900 200" role="img" aria-label="Listwise softmax loss over one positive and seven negatives">
         <title>Listwise softmax cross-entropy</title>
         <text class="d-t" x="0" y="24">1 query × 8 candidates</text>
         <g transform="translate(0 40)">
@@ -237,7 +239,7 @@
           <text class="d-s" x="128" y="12">p(positive)</text>
         </g>
         <text class="d-t" x="640" y="180">loss = −log p(positive)</text>
-      </svg>
+      </svg></div>
     </figure>
   </section>
 
@@ -246,7 +248,28 @@
     <p class="muted">Each reranker is trained alone, then tested on held-out data it never saw. "Random init" is the same
       cross-encoder, same tokenizer, same training, without tiny-bert's pre-training. MiniLM-L6 is a public reference,
       much bigger and pre-trained on far more data (and on MS MARCO itself), shown for scale.</p>
-    <div id="tables"><p class="empty">Loading the measured results…</p></div>
+    <p><strong>Pending training.</strong> The code, data and benchmark are ready; the full training runs (one command:
+      <code>bash scripts/benchmark.sh</code>) have not been launched yet, so no benchmark number is published here.
+      The tables and graphs appear on this page as soon as <code>assets/results.json</code> exists.</p>
+    <h3 style="margin-top:24px">Sanity check (not a benchmark)</h3>
+    <p class="muted">CPU, seconds: a tiny 2 × 32 model per modality overfits one batch of 4 queries × 8 candidates (real
+      data, random negatives for image and audio). It only shows each reranker can learn.
+      <code>python scripts/sanity_check.py</code></p>
+    <div class="scroll"><table>
+      <tr><th>Reranker</th><th>Batch</th><th>Positive ranked first, before → after</th><th>Chance</th></tr>
+      <tr><td>Text</td><td>MS MARCO val, BM25 negatives</td><td class="num">0.25 → 1.00</td><td class="num">0.125</td></tr>
+      <tr><td>Image</td><td>Flickr30k train, random negatives</td><td class="num">0.00 → 1.00</td><td class="num">0.125</td></tr>
+      <tr><td>Audio</td><td>Clotho train, random negatives</td><td class="num">0.25 → 1.00</td><td class="num">0.125</td></tr>
+    </table></div>
+    <h3 style="margin-top:24px">First stage alone (measured)</h3>
+    <p class="muted">Our BM25 on the three text test sets: the numbers the text reranker has to improve.</p>
+    <div class="scroll"><table>
+      <tr><th>BM25 top-100</th><th>MRR@10</th><th>nDCG@10</th><th>R@1</th><th>R@5</th><th>R@100</th></tr>
+      <tr><td>SQuAD dev · 1,000 questions, 2,067 paragraphs</td><td class="num">0.826</td><td class="num">0.854</td><td class="num">0.761</td><td class="num">0.909</td><td class="num">0.987</td></tr>
+      <tr><td>MS MARCO v1.1 dev · 1,000 queries, 81,039 passages</td><td class="num">0.383</td><td class="num">0.466</td><td class="num">0.205</td><td class="num">0.582</td><td class="num">0.917</td></tr>
+      <tr><td>BeIR SciFact · 300 claims, 5,183 abstracts</td><td class="num">0.630</td><td class="num">0.661</td><td class="num">0.527</td><td class="num">0.713</td><td class="num">0.886</td></tr>
+    </table></div>
+    <div id="tables"></div>
     <div class="plots" id="plots"></div>
   </section>
 
@@ -337,7 +360,7 @@ async function results() {
     if (r.image && r.image.reranked) html += mediaTable(r, "image", "Flickr30k test · caption → picture");
     if (r.audio && r.audio.reranked) html += mediaTable(r, "audio", "Clotho test · caption → sound");
     if (r.latency) html += latencyTable(r);
-    $("tables").innerHTML = html || "<p class='empty'>No results published yet.</p>";
+    $("tables").innerHTML = html;
     const plots = [["text_benchmark.png", "MRR@10 before and after reranking on the text test sets"],
                    ["media_benchmark.png", "Image and audio recall before and after reranking"],
                    ["training_text.png", "Text reranker training: loss and validation MRR, tiny-bert init vs random init"],
@@ -350,7 +373,7 @@ async function results() {
       $("plots").appendChild(img);
     }
   } catch (e) {
-    $("tables").innerHTML = "<p class='empty'>The results file (assets/results.json) could not be loaded. Serve this folder over HTTP, or run scripts/evaluate_all.py.</p>";
+    /* no results.json yet: pending training */
   }
 }
 results();

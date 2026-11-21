@@ -2,7 +2,8 @@
 # Everything: data, the 6 rerankers (3 modalities x {tiny-bert init, random init}), the benchmark, the graphs.
 #
 #   bash scripts/benchmark.sh                # a few hours on an M-series Mac
-#   QUICK=1 bash scripts/benchmark.sh        # 20 steps each, 50 test queries, into /tmp: checks it all works
+#   QUICK=1 bash scripts/benchmark.sh        # 20 steps each on the CPU, 50 test queries, into /tmp: checks it all works
+#   python scripts/sanity_check.py           # seconds, CPU: each reranker overfits one small batch
 #
 # Needs: tiny-bert's pre-trained checkpoint (BERT=...), and for image / audio tiny-embedder's data + final models
 # (TINY_EMBEDDER=~/personal/tiny-embedder, see tiny_reranker/embedder.py). Long runs share the GPU through
@@ -17,13 +18,15 @@ export PYTHONUNBUFFERED=1
 
 if [ "${QUICK:-0}" = "1" ]; then
     OUT=/tmp/tiny-reranker-quick; CKPT=$OUT/checkpoints; LOGS=$OUT/logs; SITE=$OUT/docs
-    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10; LIMIT="--max_queries 50"
+    TEXT_STEPS=20; IMAGE_STEPS=20; AUDIO_STEPS=20; EVAL_EVERY=10
+    DEV="--device cpu --eval_queries 20 --eval_iters 2"; SLOT=""
+    LIMIT="--max_queries 50 --device cpu --latency_devices cpu --no_reference"
 else
     CKPT=checkpoints; LOGS=logs; SITE=docs
-    TEXT_STEPS=6000; IMAGE_STEPS=8000; AUDIO_STEPS=4000; EVAL_EVERY=500; LIMIT=""
+    TEXT_STEPS=6000; IMAGE_STEPS=8000; AUDIO_STEPS=4000; EVAL_EVERY=500; LIMIT=""; DEV=""
 fi
 mkdir -p "$CKPT" "$LOGS" "$SITE/assets/plots"
-steps() { echo "--max_iters $1 --lr_decay_iters $1 --eval_interval $EVAL_EVERY --out_dir $CKPT --bert_ckpt $BERT"; }
+steps() { echo "--max_iters $1 --lr_decay_iters $1 --eval_interval $EVAL_EVERY --out_dir $CKPT --bert_ckpt $BERT $DEV"; }
 stage() { echo; echo "== $(date +%H:%M) $*"; }
 train() {  # train <name> <modality> <init> <steps> [flags...]
     local name=$1 modality=$2 init=$3 n=$4; shift 4
@@ -62,5 +65,6 @@ done
 
 stage "benchmark every model on the same held-out data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" $LIMIT --out "$SITE/assets/results.json" > "$LOGS/evaluate_all.log" 2>&1
+$PY scripts/sanity_check.py > "$LOGS/sanity_check.log" 2>&1
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots"
 stage "done"

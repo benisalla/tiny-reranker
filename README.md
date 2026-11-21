@@ -15,7 +15,27 @@ All three: tiny-bert's 6 x 256 encoder and byte-level BPE, a Linear score on `[C
 
 ## Results
 
-<!-- RESULTS -->
+**Pending training.** Everything is built and tested; the full runs are one command (`bash scripts/benchmark.sh`)
+and have not been launched yet. The benchmark it will measure:
+
+- text: rerank the BM25 top-100 (and tiny-embedder's top-100) on SQuAD dev (1,000 questions, 2,067 paragraphs),
+  MS MARCO v1.1 dev (1,000 queries, 81,039 passages) and BeIR SciFact (300 claims, 5,183 abstracts):
+  MRR@10, nDCG@10, R@1, R@5 before vs after, against the same model with random init and the public
+  `cross-encoder/ms-marco-MiniLM-L-6-v2` (a much bigger pre-trained reference)
+- image / audio: rerank tiny-embedder's top-50 on the Flickr30k / Clotho test split: R@1, R@5, R@10
+- latency per query on MPS and CPU
+
+Measured so far: the first stage alone (BM25, `data/text/eval`)
+
+| BM25 top-100 | MRR@10 | nDCG@10 | R@1 | R@5 | R@100 |
+|---|---|---|---|---|---|
+| SQuAD dev | 0.826 | 0.854 | 0.761 | 0.909 | 0.987 |
+| MS MARCO dev (v1.1 subset) | 0.383 | 0.466 | 0.205 | 0.582 | 0.917 |
+| SciFact | 0.630 | 0.661 | 0.527 | 0.713 | 0.886 |
+
+Sanity check (`python scripts/sanity_check.py`, CPU, ~10 s, not a benchmark): a tiny 2 x 32 model per modality
+overfits one batch of 4 queries x 8 candidates; positive ranked first before -> after (chance 0.125):
+text 0.25 -> 1.00, image 0.00 -> 1.00, audio 0.25 -> 1.00.
 
 ## Quick start
 
@@ -63,7 +83,7 @@ tiny_reranker/
   bm25.py         the BM25 first stage
   embedder.py     tiny-embedder as first stage
   metrics.py      MRR@10, nDCG@10, Recall@k
-scripts/          prepare_data.py, train.py, evaluate_all.py, plot_metrics.py, benchmark.sh
+scripts/          prepare_data.py, train.py, evaluate_all.py, plot_metrics.py, sanity_check.py, benchmark.sh
 tests/            score shapes, padding invariance, rerank permutation consistency, save / load, overfitting
 docs/             index.html, assets/results.json, assets/plots/
 ```

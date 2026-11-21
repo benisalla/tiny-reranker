@@ -93,7 +93,7 @@ def test_listwise_loss():
 
 
 def test_overfits_tiny_batch(tokenizer):
-    for modality in ("text", "image"):
+    for modality in ("text", "image", "audio"):
         model = make_model(tokenizer, modality).train()
         opt = torch.optim.AdamW(model.parameters(), lr=3e-3)
         torch.manual_seed(1)
@@ -103,9 +103,12 @@ def test_overfits_tiny_batch(tokenizer):
             ps = [PASSAGES[(j + k) % 5] for j in range(2) for k in range(4)]
             idx = tokenizer.encode_batch(qs, ps, max_len=48).view(2, 4, -1)
             args = (idx,)
-        else:
+        elif modality == "image":
             idx = tokenizer.encode_batch(["a dog", "a bird"], max_len=48)
             args = (idx, torch.randint(0, 256, (2, 4, 16, 16, 3), dtype=torch.uint8))
+        else:
+            idx = tokenizer.encode_batch(["rain on a roof", "a bird sings"], max_len=48)
+            args = (idx, torch.randn(2, 4, model.config.n_mels, model.config.n_frames))
         for _ in range(150):
             _, loss = model(*args, torch.zeros(2, dtype=torch.long))
             opt.zero_grad()
