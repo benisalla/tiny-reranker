@@ -94,6 +94,13 @@ docs/             index.html, assets/results.json, assets/plots/
 python -m pytest
 ```
 
+## Trained models
+
+`bash scripts/benchmark.sh` ends with `scripts/publish_models.py`: the finished checkpoints (weights only, with a
+`manifest.json` of sha256 hashes) go to the family's model store, `~/.cache/tiny-models/tiny-reranker/` (or `$TINY_MODELS`),
+where tiny-nn-search and tiny-rag load them. `RELEASE=1 bash scripts/benchmark.sh` (or
+`python scripts/publish_models.py --release`) also uploads them to this repo's GitHub release `v0.1.0`.
+
 ## Family
 
 - [tiny-bert](https://github.com/benisalla/tiny-bert): the encoder and the byte-level BPE

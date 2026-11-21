@@ -68,3 +68,10 @@ $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" $LIMIT --out "$SITE/assets/
 $PY scripts/sanity_check.py > "$LOGS/sanity_check.log" 2>&1
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots"
 stage "done"
+
+# publish the finished checkpoints to the family's model store (~/.cache/tiny-models, or $TINY_MODELS),
+# where tiny-nn-search and tiny-rag load them; RELEASE=1 also uploads them to this repo's GitHub release
+if [ "${QUICK:-0}" != "1" ]; then
+    stage "publish the finished checkpoints"
+    $PY scripts/publish_models.py --checkpoints "$CKPT" $([ "${RELEASE:-0}" = "1" ] && echo --release)
+fi
