@@ -70,7 +70,7 @@ class TrainConfig:
 
     # data (scripts/prepare_data.py)
     data_dir: str = "./data"
-    sources: str = "msmarco,squad"  # text: training sets mixed in equal parts
+    sources: str = "msmarco:0.4,nq:0.2,gooaq:0.2,squad:0.2"  # text: training sets and their share of a batch
     n_negatives: int = 7  # hard negatives per query: listwise softmax over 1 positive + n_negatives
     batch_size: int = 16  # queries per micro-batch (each with 1 + n_negatives candidates)
     grad_accum_steps: int = 1

@@ -1,6 +1,7 @@
 """
 First stage from tiny-embedder (github.com/benisalla/tiny-embedder), imported from a local clone
-(~/personal/tiny-embedder by default, or $TINY_EMBEDDER) without installing it or writing into it.
+(~/personal/tiny-embedder by default, or $TINY_EMBEDDER) without installing it or writing into it. Its finished models
+are read from <clone>/checkpoints (or $TINY_EMBEDDER_CKPT: QUICK=1 points it at the quick run's checkpoints).
 
     first_stage_topk(query_vecs, cand_vecs, k)   cosine top-k (the embedder's vectors are L2-normalised)
 """
@@ -12,8 +13,20 @@ import numpy as np
 EMBEDDER_DIR = os.path.expanduser(os.environ.get("TINY_EMBEDDER", "~/personal/tiny-embedder"))
 
 
+def embedder_ckpt_dir():
+    return os.path.expanduser(os.environ.get("TINY_EMBEDDER_CKPT", os.path.join(EMBEDDER_DIR, "checkpoints")))
+
+
 def embedder_ready(modality):
-    return os.path.exists(os.path.join(EMBEDDER_DIR, "checkpoints", f"{modality}.DONE"))
+    return os.path.exists(os.path.join(embedder_ckpt_dir(), f"{modality}.DONE"))
+
+
+def embedder_stamp(modality):
+    """A short id of the embedder checkpoint (path, size, time): cached first-stage rankings are per checkpoint."""
+    import hashlib
+    path = os.path.join(embedder_ckpt_dir(), f"{modality}.pt")
+    st = os.stat(path)
+    return hashlib.sha1(f"{os.path.abspath(path)}:{st.st_size}:{st.st_mtime_ns}".encode()).hexdigest()[:8]
 
 
 def import_embedder():
@@ -27,7 +40,7 @@ def import_embedder():
 def load_embedder(modality, device="auto"):
     te = import_embedder()
     cls = {"text": "TextEmbedder", "image": "ImageEmbedder", "audio": "AudioEmbedder"}[modality]
-    path = os.path.join(EMBEDDER_DIR, "checkpoints", f"{modality}.pt")
+    path = os.path.join(embedder_ckpt_dir(), f"{modality}.pt")
     return getattr(te, cls).load(path, device=device)
 
 

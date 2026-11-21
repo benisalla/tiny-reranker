@@ -5,13 +5,17 @@ Graphs from the training logs (checkpoints/*.metrics.jsonl) and the benchmark (d
 
     training_<modality>.png   listwise loss and validation score: tiny-bert init vs random init
     text_benchmark.png        MRR@10 on every text test set: first stage alone, then reranked by each model
-    media_benchmark.png       image / audio R@1, R@5, R@10: tiny-embedder alone, then reranked
+    media_benchmark.png       image / audio R@1, R@5, R@10 on every media test set: tiny-embedder alone, then reranked
     latency.png               ms per query on MPS and CPU
     ../results.md             the same numbers as markdown tables (pasted into the README)
+and the data table (data/sources.json, real counts) into the README (<!-- DATA --> marks) and docs/index.html.
+
+    python scripts/plot_metrics.py --data_only    # only the data tables
 """
 import argparse
 import json
 import os
+import re
 
 import matplotlib
 
@@ -117,22 +121,34 @@ def text_benchmark(res, out):
     save(fig, out, "text_benchmark.png")
 
 
+def media_results(res):
+    """{key: result} of every media test set (results.json "media"; older files: "image" / "audio" only)."""
+    if res.get("media"):
+        return {k: v for k, v in res["media"].items() if v.get("reranked") is not None}
+    return {m: {**res[m], "label": "Flickr30k test" if m == "image" else "Clotho test"}
+            for m in ("image", "audio") if m in res and res[m].get("reranked")}
+
+
 def media_benchmark(res, out):
-    mods = [m for m in ("image", "audio") if m in res and res[m].get("reranked")]
-    if not mods:
+    sets = media_results(res)
+    if not sets:
         return
-    fig, axes = plt.subplots(1, len(mods), figsize=(6 * len(mods), 4), squeeze=False)
-    for ax, m in zip(axes[0], mods):
-        r = res[m]
+    cols = min(3, len(sets))
+    rows = -(-len(sets) // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(6 * cols, 4 * rows), squeeze=False)
+    for ax, (key, r) in zip(axes.ravel(), sets.items()):
+        m = key.split("/")[0]
         ks = ["recall@1", "recall@5", "recall@10"]
         models = [x for x in (m, f"{m}_scratch") if x in r["reranked"]]
         vals = {(k, "embedder"): r["first_stage"]["embedder"][k] for k in ks}
         vals.update({(k, x): r["reranked"][x][k] for k in ks for x in models})
         bars(ax, ks, ["embedder"] + models, vals)
         ax.set_xticklabels(["R@1", "R@5", "R@10"])
-        name = "Flickr30k test · text → image" if m == "image" else "Clotho test · text → audio"
-        ax.set_title(f"{name} · rerank the tiny-embedder top-{r['k']}")
+        arrow = "text → image" if m == "image" else "text → audio"
+        ax.set_title(f"{r['label']} · {arrow} · rerank the top-{r['k']}", fontsize=9.5)
         ax.set_ylim(0, 1)
+    for ax in axes.ravel()[len(sets):]:
+        ax.axis("off")
     save(fig, out, "media_benchmark.png")
 
 
@@ -173,13 +189,11 @@ def markdown(res, path):
             for m, v in t["reranked"].get(stage, {}).items():
                 out.append(f"| + {names.get(m, m)} | " + " | ".join(f"{v[k]:.3f} ({v[k] - base[k]:+.3f})" for k in keys) + " |")
         out.append("")
-    for m in ("image", "audio"):
-        r = res.get(m)
-        if not r or not r.get("reranked"):
-            continue
+    for key, r in media_results(res).items():
+        m = key.split("/")[0]
         ks = ["recall@1", "recall@5", "recall@10"]
         base = r["first_stage"]["embedder"]
-        title = "Flickr30k test, caption -> picture" if m == "image" else "Clotho test, caption -> sound"
+        title = f"{r['label']}, caption -> {'picture' if m == 'image' else 'sound'}"
         out += [f"**{title}** ({r['queries']} captions, {r['media']} candidates, rerank tiny-embedder's top-{r['k']})", "",
                 "| | R@1 | R@5 | R@10 |", "|---|---|---|---|",
                 "| tiny-embedder alone | " + " | ".join(f"{base[k]:.3f}" for k in ks) + " |"]
@@ -198,12 +212,75 @@ def markdown(res, path):
     print(f"  {path}")
 
 
-def main():
+DATA_NAMES = {
+    "msmarco": "MS MARCO (`msmarco-bm25` triplet-50, 50 BM25 negatives)", "squad": "SQuAD v1.1 train (BM25 negatives)",
+    "nq": "Natural Questions (BM25 negatives)", "gooaq": "GooAQ, seeded 300k of 3M (BM25 negatives)",
+    "squad_dev": "SQuAD dev", "msmarco_dev": "MS MARCO v1.1 dev", "scifact": "BeIR SciFact",
+    "train": "Flickr30k / Clotho", "val": "Flickr30k / Clotho", "test": "Flickr30k / Clotho",
+    "coco_train": "COCO captions", "coco_val": "COCO captions", "coco_test": "COCO captions (Karpathy 5k)",
+    "audiocaps_train": "AudioCaps", "audiocaps_val": "AudioCaps", "audiocaps_test": "AudioCaps", "macs_train": "MACS",
+    "wavtext5k_train": "WavText5K", "musiccaps_train": "MusicCaps", "musiccaps_test": "MusicCaps (seeded 15%)",
+    "songdescriber_train": "Song Describer",
+}
+
+
+def source_name(r):
+    if r["source"] in ("train", "val", "test"):
+        return "Flickr30k (Karpathy split)" if r["modality"] == "image" else "Clotho v2"
+    return DATA_NAMES.get(r["source"], r["source"])
+
+
+def data_rows(sources):
+    table = {}
+    for r in sources:
+        t = table.setdefault((r["modality"], source_name(r)), {"train": [], "val": [], "test": []})
+        if r["modality"] == "text":
+            cell = f"{r['rows']:,} queries" + (f", {r['documents']:,} passages" if r.get("documents") else "")
+        else:
+            cell = f"{r['items']:,} {'pictures' if r['modality'] == 'image' else 'clips'}, {r['captions']:,} captions"
+        t[r["role"]].append(cell)
+    return table
+
+
+def readme_data(sources):
+    lines = ["| | Source | Train | Validation | Test (never trained on) |", "|---|---|---|---|---|"]
+    for (m, name), t in data_rows(sources).items():
+        lines.append(f"| {m} | {name} | {'; '.join(t['train']) or '–'} | {'; '.join(t['val']) or '–'} | "
+                     f"{'; '.join(t['test']) or '–'} |")
+    return "\n".join(lines)
+
+
+def fill_data(sources, readme, page):
+    if os.path.exists(readme):
+        text = open(readme, encoding="utf-8").read()
+        text = re.sub(r"(<!-- DATA -->\n).*?(\n<!-- /DATA -->)", lambda m: m.group(1) + readme_data(sources) + m.group(2),
+                      text, count=1, flags=re.S)
+        open(readme, "w", encoding="utf-8").write(text)
+        print(f"  {readme}")
+    if os.path.exists(page):
+        html = open(page, encoding="utf-8").read()
+        rows = [{"modality": m, "source": n, **t} for (m, n), t in data_rows(sources).items()]
+        data = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+        html = re.sub(r'(<script id="data-sources" type="application/json">).*?(</script>)',
+                      lambda m: m.group(1) + data + m.group(2), html, count=1, flags=re.S)
+        open(page, "w", encoding="utf-8").write(html)
+        print(f"  {page} (data table)")
+
+
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ckpt_dir", default="checkpoints")
     p.add_argument("--results", default="docs/assets/results.json")
     p.add_argument("--out", default="docs/assets/plots")
-    args = p.parse_args()
+    p.add_argument("--sources", default="data/sources.json", help="written by scripts/prepare_data.py --summary")
+    p.add_argument("--readme", default="README.md")
+    p.add_argument("--page", default="docs/index.html")
+    p.add_argument("--data_only", action="store_true")
+    args = p.parse_args(argv)
+    if os.path.exists(args.sources):
+        fill_data(json.load(open(args.sources)), args.readme, args.page)
+    if args.data_only:
+        return
     os.makedirs(args.out, exist_ok=True)
     for m in ("text", "image", "audio"):
         training(args.ckpt_dir, args.out, m)

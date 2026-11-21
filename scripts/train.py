@@ -2,9 +2,10 @@
 Train one reranker (listwise softmax over 1 positive + n_negatives hard negatives per query).
 
     python scripts/train.py --modality text                         # tiny-bert init -> checkpoints/text.pt
+                                                                    # MS MARCO 40%, NQ 20%, GooAQ 20%, SQuAD 20% (--sources)
     python scripts/train.py --modality text --init_from scratch --ckpt_name text_scratch.pt   # no pre-training
-    python scripts/train.py --modality image --max_len 64           # needs data/image (scripts/prepare_data.py)
-    python scripts/train.py --modality audio --max_len 64
+    python scripts/train.py --modality image --max_len 64           # Flickr30k + COCO (scripts/prepare_data.py)
+    python scripts/train.py --modality audio --max_len 64           # Clotho, AudioCaps, MACS, WavText5K, MusicCaps, Song Describer
 """
 import json
 import os
@@ -17,7 +18,7 @@ from tiny_bert.training import autocast
 
 from tiny_reranker.checkpoint import init_model
 from tiny_reranker.config import ModelConfig, TrainConfig
-from tiny_reranker.data import MediaListwiseData, MixedBatches, TextListwiseData
+from tiny_reranker.data import MediaListwiseData, MixedBatches, TextListwiseData, parse_mix
 from tiny_reranker.model import count_params
 from tiny_reranker.training import build_optimizer, media_val_recall, text_val_mrr, train
 
@@ -37,13 +38,19 @@ def main(argv=None):
           f"{count_params(model) / 1e6:.2f}M params | device {device}", flush=True)
 
     if mcfg.modality == "text":
-        sources = [s for s in cfg.sources.split(",") if s]
+        weights = parse_mix(cfg.sources)
+        sources = [s for s in weights if os.path.exists(os.path.join(cfg.data_dir, "text", s, "train.jsonl"))]
+        missing = [s for s in weights if s not in sources]
+        if missing:
+            print(f"  not prepared, left out of the mixture: {missing}")
         folders = [os.path.join(cfg.data_dir, "text", s) for s in sources]
         train_sets = [TextListwiseData(f, "train", tok, mcfg.max_len) for f in folders]
         val_sets = [TextListwiseData(f, "val", tok, mcfg.max_len) for f in folders]
-        print("  " + ", ".join(f"{s}: {len(a)} train / {len(b)} val" for s, a, b in zip(sources, train_sets, val_sets)))
-        get_batch_fns = {"train": MixedBatches(train_sets, cfg.batch_size, cfg.n_negatives, device, cfg.seed),
-                         "val": MixedBatches(val_sets, cfg.batch_size, cfg.n_negatives, device, 0)}
+        train_mix = MixedBatches(dict(zip(sources, train_sets)), cfg.batch_size, cfg.n_negatives, device, cfg.seed, weights)
+        print("  " + ", ".join(f"{s}: {len(a)} train / {len(b)} val ({train_mix.sampler.weights[s]:.0%} of a batch)"
+                               for s, a, b in zip(sources, train_sets, val_sets)))
+        get_batch_fns = {"train": train_mix,
+                         "val": MixedBatches(dict(zip(sources, val_sets)), cfg.batch_size, cfg.n_negatives, device, 0)}
 
         def eval_fn(m):
             out = {f"val_mrr@10/{s}": text_val_mrr(m, d, device, ctx, cfg.eval_queries) for s, d in zip(sources, val_sets)}
@@ -51,8 +58,8 @@ def main(argv=None):
     else:
         folder = os.path.join(cfg.data_dir, mcfg.modality)
         size = mcfg.image_size if mcfg.modality == "image" else None
-        train_set = MediaListwiseData(os.path.join(folder, "train.npz"), tok, mcfg.max_len, size)
-        val_set = MediaListwiseData(os.path.join(folder, "val.npz"), tok, mcfg.max_len, size)
+        train_set = MediaListwiseData(os.path.join(folder, "train.npz"), tok, mcfg.max_len, size, cfg=mcfg)
+        val_set = MediaListwiseData(os.path.join(folder, "val.npz"), tok, mcfg.max_len, size, cfg=mcfg)
         print(f"  {len(train_set)} train captions / {len(train_set.media)} media | {len(val_set)} val captions | "
               f"hard negatives: {train_set.hard_negs is not None}")
         rng, vrng = random.Random(cfg.seed), random.Random(0)

@@ -8,8 +8,9 @@ Writes docs/assets/results.json (read by the project page, the README and script
     text    squad_dev, msmarco_dev, scifact: BM25 top-100 (and tiny-embedder top-100 when it is trained), reranked by
             text.pt (tiny-bert init), text_scratch.pt (random init), and the public reference
             cross-encoder/ms-marco-MiniLM-L-6-v2 (if `transformers` is installed). MRR@10, nDCG@10, R@1, R@5, R@100
-    image   test split: tiny-embedder top-k reranked by image.pt / image_scratch.pt: R@1, R@5, R@10
-    audio   same with audio.pt / audio_scratch.pt
+    image   Flickr30k test and COCO Karpathy 5k test: tiny-embedder top-k reranked by image.pt / image_scratch.pt:
+            R@1, R@5, R@10
+    audio   same with audio.pt / audio_scratch.pt on Clotho test, AudioCaps test and MusicCaps held-out (music)
     latency ms per query (100 passages, or k media) on MPS and CPU
 """
 import argparse
@@ -22,8 +23,8 @@ import numpy as np
 import torch
 
 from tiny_reranker import AudioReranker, ImageReranker, ModelConfig, TextReranker
-from tiny_reranker.data import crop_images
-from tiny_reranker.embedder import embedder_ready, first_stage_topk, load_embedder
+from tiny_reranker.data import MEDIA_SPLITS, TEST_LABELS, MediaListwiseData, crop_images
+from tiny_reranker.embedder import embedder_ready, embedder_stamp, first_stage_topk, load_embedder
 from tiny_reranker.metrics import media_metrics, text_metrics
 from tiny_reranker.model import count_params
 
@@ -97,7 +98,7 @@ def eval_text(args, out):
         relevant = [{int(d): g for d, g in r.items()} for r in ev["relevant"][:n]]
         stages = {"bm25": [list(t[:args.k]) for t in ev["bm25"][:n]]}
         if embedder_ready("text"):
-            top = text_embedder_topk(ev, args.k, path.replace(".json", ".embedder_top100.npy"))
+            top = text_embedder_topk(ev, args.k, path.replace(".json", f".embedder_{embedder_stamp('text')}_top100.npy"))
             stages["embedder"] = [list(map(int, t[:args.k])) for t in top[:n]]
         res = {"label": TEXT_SETS.get(name, name), "queries": n, "passages": len(ev["passages"]), "k": args.k,
                "first_stage": {s: text_metrics(c, relevant) for s, c in stages.items()}, "reranked": {}}
@@ -118,50 +119,87 @@ def eval_text(args, out):
     return rerankers
 
 
-def load_test_media(path, modality):
-    """Test media as the reranker reads them: the 96 px center of the stored 108 px pictures, or the log-mels."""
-    media = np.load(path.replace(".npz", "_media.npy"))
+def load_test_media(path, modality, cfg=None):
+    """Test media as the reranker reads them: the 96 px center of tiny-embedder's 108 px pictures, or the log-mels
+    (normalised, pooled, the first 20 s), read from tiny-embedder's files."""
+    data = MediaListwiseData(path, _NoTok(), image_size=ModelConfig().image_size if modality == "image" else None, cfg=cfg)
+    media = data.media.get(np.arange(len(data.media)))
     if modality == "image":
         media = crop_images(media, ModelConfig().image_size, train=False)
     return torch.from_numpy(np.ascontiguousarray(media))
 
 
+class _NoTok:
+    """Captions are not tokenized when only the media are read."""
+
+    def encode_many(self, texts, workers=4):
+        return [[] for _ in texts]
+
+    def build_input(self, ids, _, max_len):
+        return ids
+
+
+def media_sets(data_dir, modality):
+    """(split file, key, label) of every prepared test set of a modality: test.npz first (Flickr30k / Clotho)."""
+    out = []
+    for split in MEDIA_SPLITS[modality]:
+        if split.startswith("test") and os.path.exists(os.path.join(data_dir, modality, f"{split}.npz")):
+            label = TEST_LABELS[split][modality] if isinstance(TEST_LABELS[split], dict) else TEST_LABELS[split]
+            out.append((split, f"{modality}/{split}", label))
+    return out
+
+
+def audio_config(data_dir):
+    cfg = ModelConfig(modality="audio")
+    stats = os.path.join(data_dir, "audio", "stats.json")
+    if os.path.exists(stats):
+        s = json.load(open(stats))
+        cfg.mel_mean, cfg.mel_std = s["mel_mean"], s["mel_std"]
+    return cfg
+
+
 def eval_media(args, modality, out):
     cls = ImageReranker if modality == "image" else AudioReranker
-    path = os.path.join(args.data_dir, modality, "test.npz")
-    if not os.path.exists(path):
-        return {}
-    z = np.load(path)
-    media = load_test_media(path, modality)
-    captions = [str(c) for c in z["captions"]]
-    media_of = z["media_of_caption"]
-    labels = z["labels"] if "labels" in z else None
-    topk = z["topk"][:, :args.media_k]  # the embedder's ranking of every test medium for every caption
-    n = min(args.max_queries or len(captions), len(captions))
-
-    def rel(i):
-        if labels is not None:  # captions are class descriptions: every clip of the class is relevant
-            return {int(m): 1 for m in np.nonzero(labels == labels[media_of[i]])[0]}
-        return {int(media_of[i]): 1}
-
-    relevant = [rel(i) for i in range(n)]
-    res = {"queries": n, "media": len(media), "k": int(topk.shape[1]),
-           "first_stage": {"embedder": media_metrics([list(map(int, t)) for t in topk[:n]], relevant)}, "reranked": {}}
     rerankers = {}
-    for name in (modality, f"{modality}_scratch"):
-        p = os.path.join(args.ckpt_dir, f"{name}.pt")
-        if not os.path.exists(p):
+    for split, key, label in media_sets(args.data_dir, modality):
+        path = os.path.join(args.data_dir, modality, f"{split}.npz")
+        z = np.load(path)
+        if "topk" not in z:
+            print(f"  {key}: no tiny-embedder top-k yet (prepare_data.py --mine): skipped")
             continue
-        r = rerankers[name] = cls.load(p, args.device)
-        ranked = []
-        for i in range(n):
-            c = topk[i]
-            s = r.score_media(captions[i], media[torch.from_numpy(c.astype(np.int64))])
-            ranked.append([int(c[j]) for j in np.argsort(-s, kind="stable")])
-        res["reranked"][name] = media_metrics(ranked, relevant)
-        print(f"  {modality} {name}: R@1 {res['first_stage']['embedder']['recall@1']:.3f} -> "
-              f"{res['reranked'][name]['recall@1']:.3f}", flush=True)
-    out[modality] = res
+        media = load_test_media(path, modality, audio_config(args.data_dir) if modality == "audio" else None)
+        captions = [str(c) for c in z["captions"]]
+        media_of = z["media_of_caption"]
+        labels = z["labels"] if "labels" in z else None
+        topk = z["topk"][:, :args.media_k]  # the embedder's ranking of every test medium for every caption
+        n = min(args.max_queries or len(captions), len(captions))
+
+        def rel(i):
+            if labels is not None:  # captions are class descriptions: every clip of the class is relevant
+                return {int(m): 1 for m in np.nonzero(labels == labels[media_of[i]])[0]}
+            return {int(media_of[i]): 1}
+
+        relevant = [rel(i) for i in range(n)]
+        res = {"label": label, "queries": n, "media": len(media), "k": int(topk.shape[1]),
+               "first_stage": {"embedder": media_metrics([list(map(int, t)) for t in topk[:n]], relevant)},
+               "reranked": {}}
+        for name in (modality, f"{modality}_scratch"):
+            p = os.path.join(args.ckpt_dir, f"{name}.pt")
+            if not os.path.exists(p):
+                continue
+            r = rerankers.get(name) or cls.load(p, args.device)
+            rerankers[name] = r
+            ranked = []
+            for i in range(n):
+                c = topk[i]
+                s = r.score_media(captions[i], media[torch.from_numpy(c.astype(np.int64))])
+                ranked.append([int(c[j]) for j in np.argsort(-s, kind="stable")])
+            res["reranked"][name] = media_metrics(ranked, relevant)
+            print(f"  {key} {name}: R@1 {res['first_stage']['embedder']['recall@1']:.3f} -> "
+                  f"{res['reranked'][name]['recall@1']:.3f}", flush=True)
+        out.setdefault("media", {})[key] = res
+        if split == "test":
+            out[modality] = res  # the page's first table of the modality (Flickr30k / Clotho)
     return rerankers
 
 
@@ -182,9 +220,10 @@ def latency(args, out):
             path = os.path.join(args.data_dir, modality, "test.npz")
             for name in (modality, f"{modality}_scratch"):
                 p = os.path.join(args.ckpt_dir, f"{name}.pt")
-                if os.path.exists(p) and os.path.exists(path):
+                if os.path.exists(p) and os.path.exists(path) and "topk" in np.load(path):
                     z = np.load(path)
-                    media, caps, topk = load_test_media(path, modality), z["captions"], z["topk"][:, :args.media_k]
+                    cfg = audio_config(args.data_dir) if modality == "audio" else None
+                    media, caps, topk = load_test_media(path, modality, cfg), z["captions"], z["topk"][:, :args.media_k]
                     r = cls.load(p, device)
                     jobs[name] = (lambda media=media, caps=caps, topk=topk: [
                         (str(caps[i]), media[torch.from_numpy(topk[i].astype(np.int64))]) for i in range(12)],
@@ -204,7 +243,7 @@ def latency(args, out):
     out["latency"] = lat
 
 
-def main():
+def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--ckpt_dir", default="checkpoints")
     p.add_argument("--data_dir", default="data")
@@ -218,7 +257,7 @@ def main():
     p.add_argument("--latency_devices", default="mps,cpu")
     p.add_argument("--no_reference", action="store_true")
     p.add_argument("--no_latency", action="store_true")
-    args = p.parse_args()
+    args = p.parse_args(argv)
     if args.device == "auto":
         args.device = "mps" if torch.backends.mps.is_available() else "cpu"
 

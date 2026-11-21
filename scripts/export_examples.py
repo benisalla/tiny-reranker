@@ -134,21 +134,34 @@ def candidates(z, n, rng):
     return out, mined
 
 
+class _NoTok:
+    """Captions are not tokenized when only the media are read."""
+
+    def encode_many(self, texts, workers=4):
+        return [[] for _ in texts]
+
+    def build_input(self, ids, _, max_len):
+        return ids
+
+
 def media_examples(data, modality, reranker, device):
     z = np.load(os.path.join(data, modality, "test.npz"))
     picks, mined = candidates(z, N_MEDIA_QUERIES, random.Random(0))
     rows = load_jsonl(os.path.join(EMBEDDER_DIR, "data", modality, "test.jsonl"))  # media i = row i (same order)
     media = {m for _, _, cand in picks for m in cand}
     files = {}
+    from tiny_reranker.data import MediaListwiseData
+    store = MediaListwiseData(os.path.join(data, modality, "test.npz"), _NoTok(), image_size=96 if modality == "image" else None,
+                              cfg=reranker.cfg if reranker else None).media  # tiny-embedder's files, read in place
     if modality == "image":
         from PIL import Image
-        small = np.load(os.path.join(data, "image", "test_media.npy"), mmap_mode="r")
+        small = store
         zips = hub_file("nlphuji/flickr30k", "*.zip")
         zf = zipfile.ZipFile(zips[0]) if zips else None
         index = {os.path.basename(n): n for n in zf.namelist()} if zf else {}
         for m in media:
             f = rows[m]["file"]
-            img = Image.open(io.BytesIO(zf.read(index[f]))) if f in index else Image.fromarray(np.asarray(small[m]))
+            img = Image.open(io.BytesIO(zf.read(index[f]))) if f in index else Image.fromarray(small.get([m])[0])
             files[m] = save_thumb(img, f"flickr_{os.path.splitext(f)[0]}")
     else:
         import pyarrow.parquet as pq
@@ -175,8 +188,7 @@ def media_examples(data, modality, reranker, device):
             import torch
 
             from tiny_reranker.data import crop_images
-            raw = np.load(os.path.join(data, modality, "test_media.npy"), mmap_mode="r")
-            x = np.stack([np.asarray(raw[m]) for m in cand])
+            x = store.get(cand)
             if modality == "image":
                 x = crop_images(x, reranker.cfg.image_size, train=False)
             s = reranker.score_media(item["caption"], torch.from_numpy(np.ascontiguousarray(x)))

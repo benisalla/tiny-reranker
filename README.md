@@ -11,9 +11,9 @@ Small cross-encoder rerankers for **text**, **image** and **audio**, trained fro
 
 | | Reads, in one sequence | Trained on (hard negatives) |
 |---|---|---|
-| Text | `[CLS] query [SEP] passage [SEP]` | MS MARCO (BM25 negatives) + SQuAD (BM25 negatives) |
-| Image | `[CLS] 64 picture patches  caption [SEP]` | Flickr30k (tiny-embedder's nearest wrong pictures) |
-| Audio | `[CLS] 124 log-mel patches  caption [SEP]` | Clotho v2 (tiny-embedder's nearest wrong sounds) |
+| Text | `[CLS] query [SEP] passage [SEP]` | MS MARCO 40%, Natural Questions 20%, GooAQ 20%, SQuAD 20% (BM25 negatives) |
+| Image | `[CLS] 64 picture patches  caption [SEP]` | Flickr30k + COCO (tiny-embedder's nearest wrong pictures) |
+| Audio | `[CLS] 124 log-mel patches  caption [SEP]` | Clotho, AudioCaps, MACS, WavText5K, MusicCaps, Song Describer (tiny-embedder's nearest wrong sounds) |
 
 All three: tiny-bert's 6 x 256 encoder and byte-level BPE, a Linear score on `[CLS]`, listwise softmax loss over
 1 positive + 7 hard negatives.
@@ -27,7 +27,8 @@ and have not been launched yet. The benchmark it will measure:
   MS MARCO v1.1 dev (1,000 queries, 81,039 passages) and BeIR SciFact (300 claims, 5,183 abstracts):
   MRR@10, nDCG@10, R@1, R@5 before vs after, against the same model with random init and the public
   `cross-encoder/ms-marco-MiniLM-L-6-v2` (a much bigger pre-trained reference)
-- image / audio: rerank tiny-embedder's top-50 on the Flickr30k / Clotho test split: R@1, R@5, R@10
+- image / audio: rerank tiny-embedder's top-50 on Flickr30k test and COCO Karpathy 5k test (pictures), Clotho test,
+  AudioCaps test and the MusicCaps held-out 15% (sounds, music): R@1, R@5, R@10
 - latency per query on MPS and CPU
 
 Measured so far: the first stage alone (BM25, `data/text/eval`)
@@ -42,6 +43,19 @@ Sanity check (`python scripts/sanity_check.py`, CPU, ~10 s, not a benchmark): a 
 overfits one batch of 4 queries x 8 candidates; positive ranked first before -> after (chance 0.125):
 text 0.25 -> 1.00, image 0.00 -> 1.00, audio 0.25 -> 1.00.
 
+## Data
+
+Counts measured on the prepared files (`python scripts/prepare_data.py --summary` -> `data/sources.json`, table
+written by `scripts/plot_metrics.py`). The test column is never trained on.
+
+<!-- DATA -->
+<!-- /DATA -->
+
+Text: a training query or positive that is in a test set, or anywhere in MS MARCO v1.1 validation or SQuAD dev
+(tiny-embedder tests on other queries of them), is removed, and so is a test passage among the negatives
+(`data/text/<source>/leak_filter.json`). Pictures and sounds are tiny-embedder's prepared files (the same splits),
+read in place, never copied: `data/<modality>/<split>.npz` only holds the captions and a table of where each medium is.
+
 ## Quick start
 
 ```bash
@@ -50,7 +64,8 @@ uv pip install -e ".[data,bench,test]"        # pulls tiny-bert from GitHub
 python scripts/prepare_data.py --modality text
 python scripts/train.py --modality text --bert_ckpt ../tiny-bert/checkpoints/pretrain.pt
 python scripts/evaluate_all.py --modalities text
-bash scripts/benchmark.sh                     # everything: 6 models, benchmark, graphs
+bash scripts/benchmark.sh                     # everything: 6 models, benchmark, graphs (prints the estimated time)
+QUICK=1 bash scripts/benchmark.sh             # CPU only, tiny models, 20 steps each, into /tmp: checks it all works
 ```
 
 Image and audio read tiny-embedder's prepared data and use its models for hard negatives and test candidates
@@ -58,6 +73,7 @@ Image and audio read tiny-embedder's prepared data and use its models for hard n
 
 ```bash
 python scripts/prepare_data.py --modality image && python scripts/prepare_data.py --modality image --mine
+python scripts/prepare_data.py --summary      # counts -> data/sources.json
 python scripts/train.py --modality image --max_len 64 --learning_rate 2e-4
 ```
 

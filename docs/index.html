@@ -171,7 +171,7 @@
 <main>
   <header class="top">
     <a class="brand" href="#"><img src="assets/logo.svg" alt=""><span>tiny-reranker</span></a>
-    <nav><a href="#how">How</a><a href="#examples">Examples</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
+    <nav><a href="#how">How</a><a href="#data">Data</a><a href="#examples">Examples</a><a href="#results">Results</a><a href="#start">Quick start</a><a href="https://github.com/benisalla/tiny-reranker">GitHub</a></nav>
   </header>
 
   <section class="hero">
@@ -182,11 +182,11 @@
       trained from scratch in PyTorch on top of <a href="https://github.com/benisalla/tiny-bert">tiny-bert</a>.</p>
     <div class="cards">
       <div class="card"><div class="name">Text</div>
-        <p>A query and a passage in one sequence. Starts from tiny-bert, trained on MS MARCO and SQuAD against BM25 hard negatives.</p></div>
+        <p>A query and a passage in one sequence. Starts from tiny-bert, trained on MS MARCO, Natural Questions, GooAQ and SQuAD against BM25 hard negatives.</p></div>
       <div class="card"><div class="name">Image</div>
-        <p>A caption and 64 picture patches in one transformer (ViLT-style). Trained on Flickr30k against tiny-embedder's nearest wrong pictures.</p></div>
+        <p>A caption and 64 picture patches in one transformer (ViLT-style). Trained on Flickr30k + COCO against tiny-embedder's nearest wrong pictures.</p></div>
       <div class="card"><div class="name">Audio</div>
-        <p>A caption and 124 log-mel patches in one transformer. Trained on Clotho against tiny-embedder's nearest wrong sounds.</p></div>
+        <p>A caption and 124 log-mel patches in one transformer. Trained on Clotho, AudioCaps, MACS, WavText5K, MusicCaps and Song Describer against tiny-embedder's nearest wrong sounds.</p></div>
     </div>
   </section>
 <section class="arch-figure" id="diagram" aria-label="tiny-reranker architecture">
@@ -340,6 +340,17 @@
     </figure>
   </section>
 
+  <section id="data">
+    <h2>Data</h2>
+    <p class="muted">Every source, with the counts measured on the prepared files (<code>scripts/prepare_data.py --summary</code>).
+      Text batches mix MS MARCO 40%, NQ 20%, GooAQ 20%, SQuAD 20% (<code>--sources</code>); a training query or positive
+      that is in a test set (or anywhere in MS MARCO v1.1 validation or SQuAD dev) is removed, and so is a test passage
+      among the negatives. Pictures and sounds are tiny-embedder's prepared files, read in place. The test column is never trained on.</p>
+    <div class="scroll"><table id="data-table">
+      <tr><th>Modality</th><th>Source</th><th>Train</th><th>Validation</th><th>Test (never trained on)</th></tr>
+    </table></div>
+  </section>
+
   <section id="examples">
     <h2>Examples</h2>
     <p class="muted">Real queries of the test sets, never used for training, with the candidates a first stage hands to
@@ -406,13 +417,23 @@ AudioReranker.load("checkpoints/audio.pt").rerank("rain on a tin roof", audios, 
   </section>
 
   <footer><p>tiny-reranker · a learning project · data: MS MARCO (sentence-transformers/msmarco-bm25, v1.1 dev), SQuAD v1.1,
-    BeIR SciFact, Flickr30k (Karpathy split), Clotho v2</p></footer>
+    Natural Questions, GooAQ, BeIR SciFact, Flickr30k (Karpathy split), COCO captions, Clotho v2, AudioCaps, MACS, WavText5K,
+    MusicCaps, Song Describer</p></footer>
 </main>
 
+<script id="data-sources" type="application/json">[]</script>
 <script>
 const $ = (id) => document.getElementById(id);
 const f3 = (v) => (v == null ? "–" : v.toFixed(3));
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+// the data table: rows from data/sources.json (scripts/plot_metrics.py puts them in #data-sources)
+(() => {
+  const D = JSON.parse($("data-sources").textContent || "[]");
+  const cell = (xs) => xs && xs.length ? xs.map(esc).join("<br>") : "–";
+  $("data-table").insertAdjacentHTML("beforeend", D.map((r) =>
+    `<tr><td>${esc(r.modality)}</td><td>${esc(r.source).replace(/`([^`]+)`/g, "<code>$1</code>")}</td><td>${cell(r.train)}</td><td>${cell(r.val)}</td><td>${cell(r.test)}</td></tr>`).join(""));
+})();
 
 function deltaCell(v, base) {
   if (v == null) return "<td class='num'>–</td>";
@@ -463,8 +484,10 @@ async function results() {
     const r = await (await fetch("assets/results.json")).json();
     let html = "";
     if (r.text) html += textTables(r);
-    if (r.image && r.image.reranked) html += mediaTable(r, "image", "Flickr30k test · caption → picture");
-    if (r.audio && r.audio.reranked) html += mediaTable(r, "audio", "Clotho test · caption → sound");
+    const media = r.media || Object.fromEntries(["image", "audio"].filter((m) => r[m] && r[m].reranked)
+      .map((m) => [m + "/test", { ...r[m], label: m === "image" ? "Flickr30k test" : "Clotho test" }]));
+    for (const [key, set] of Object.entries(media)) if (set.reranked)
+      html += mediaTable({ ...r, [key]: set }, key, `${esc(set.label)} · caption → ${key.startsWith("image") ? "picture" : "sound"}`);
     if (r.latency) html += latencyTable(r);
     $("tables").innerHTML = html;
     const plots = [["text_benchmark.png", "MRR@10 before and after reranking on the text test sets"],

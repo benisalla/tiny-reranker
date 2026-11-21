@@ -7,6 +7,7 @@ every positive first (chance: 1 / 8).
     python scripts/sanity_check.py --steps 150 --modalities text,image,audio
 """
 import argparse
+import json
 import os
 import random
 import time
@@ -53,6 +54,16 @@ def text_batch(data_dir, rng):
     return tok, (idx,), source, dict(modality="text", max_len=96)
 
 
+def media_config(cfg, data_dir):
+    """The ModelConfig the media are read with (the audio log-mel normalisation from data/audio/stats.json)."""
+    c = ModelConfig(**cfg)
+    stats = os.path.join(data_dir, "audio", "stats.json")
+    if c.modality == "audio" and os.path.exists(stats):
+        s = json.load(open(stats))
+        c.mel_mean, c.mel_std = s["mel_mean"], s["mel_std"]
+    return c
+
+
 def media_batch(modality, data_dir, rng):
     path = os.path.join(data_dir, modality, "train.npz")
     if modality == "image":
@@ -63,7 +74,7 @@ def media_batch(modality, data_dir, rng):
         z = np.load(path)
         caps = [str(c) for c in z["captions"][:2000]]
         tok = tokenizer_for(caps[:200])
-        data = MediaListwiseData(path, tok, 32, cfg.get("image_size"))
+        data = MediaListwiseData(path, tok, 32, cfg.get("image_size"), cfg=media_config(cfg, data_dir))
         ix = rng.sample(range(len(data)), B)
         idx, media, _ = data.batch(ix, K, "cpu", rng)  # random negatives (tiny-embedder's are mined later)
         return tok, (idx, media), f"{modality} train split (random negatives)", cfg
