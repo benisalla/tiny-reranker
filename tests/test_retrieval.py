@@ -19,3 +19,11 @@ def test_metrics():
     assert ndcg([[1, 0]], [{1: 1}]) == 1.0 and 0 < ndcg([[0, 1]], [{1: 1}]) < 1
     assert set(text_metrics(ranked, rel)) == {"mrr@10", "ndcg@10", "recall@1", "recall@5", "recall@100"}
     assert media_metrics(ranked, rel)["recall@10"] == 0.5
+
+
+def test_bm25_always_returns_real_documents():
+    """Fewer matching documents than k: the rest are padded with real ids (score 0), never -1."""
+    docs = ["the cat sat on the mat", "dogs bark loudly", "a quiet library", "rain on the roof"]
+    top, scores = BM25(docs).search(["cat cat mat", "zebra"], k=4)
+    assert top.shape == (2, 4) and (top >= 0).all() and top[0, 0] == 0
+    assert sorted(top[1].tolist()) == [0, 1, 2, 3] and (scores[1] == 0).all()
