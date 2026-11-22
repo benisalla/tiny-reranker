@@ -122,13 +122,13 @@ python -m pytest
 where tiny-nn-search and tiny-rag load them. `RELEASE=1 bash scripts/benchmark.sh` (or
 `python scripts/publish_models.py --release`) also uploads them to this repo's GitHub release `v0.1.0`.
 
-On Hugging Face: [`benisalla/tiny-reranker-text`](https://huggingface.co/benisalla/tiny-reranker-text),
-[`-image`](https://huggingface.co/benisalla/tiny-reranker-image), [`-audio`](https://huggingface.co/benisalla/tiny-reranker-audio)
+On Hugging Face: [`liamsi/tiny-reranker-text`](https://huggingface.co/liamsi/tiny-reranker-text),
+[`-image`](https://huggingface.co/liamsi/tiny-reranker-image), [`-audio`](https://huggingface.co/liamsi/tiny-reranker-audio)
 (safetensors + model card, written by `python scripts/publish_hf.py`):
 
 ```python
 from tiny_reranker import TextReranker
-model = TextReranker.from_pretrained("benisalla/tiny-reranker-text")
+model = TextReranker.from_pretrained("liamsi/tiny-reranker-text")
 ```
 
 ## Family

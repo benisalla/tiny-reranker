@@ -39,7 +39,7 @@ class _Reranker:
 
     @classmethod
     def from_pretrained(cls, name_or_path, device="auto", batch_size=128, revision=None):
-        """A Hugging Face Hub repo ("benisalla/tiny-reranker-text") or a folder written by hub.save_pretrained."""
+        """A Hugging Face Hub repo ("liamsi/tiny-reranker-text") or a folder written by hub.save_pretrained."""
         from tiny_reranker.hub import load_pretrained
         device = resolve_device(device)
         model, tok, _ = load_pretrained(name_or_path, device, revision)
