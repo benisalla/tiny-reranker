@@ -6,6 +6,8 @@ description = "Tiny cross-encoder rerankers for text, image and audio, trained f
 keywords = ["reranker", "cross-encoder", "reranking", "information-retrieval", "multimodal", "vilt", "learning-to-rank", "listwise", "pytorch", "from-scratch", "ms-marco"]
 requires-python = ">=3.10"
 dependencies = [
+    "safetensors",      # Hugging Face weights (from_pretrained)
+    "huggingface_hub",  # downloads them
     "tiny-bert @ git+ssh://git@github.com/benisalla/tiny-bert.git",
     "tiny-nn-search @ git+ssh://git@github.com/benisalla/tiny-nn-search.git",  # BM25
     "torch>=2.2",

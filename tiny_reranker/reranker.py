@@ -37,6 +37,14 @@ class _Reranker:
         model, tok, _ = load_checkpoint(path, device)
         return cls(model, tok, device, batch_size)
 
+    @classmethod
+    def from_pretrained(cls, name_or_path, device="auto", batch_size=128, revision=None):
+        """A Hugging Face Hub repo ("benisalla/tiny-reranker-text") or a folder written by hub.save_pretrained."""
+        from tiny_reranker.hub import load_pretrained
+        device = resolve_device(device)
+        model, tok, _ = load_pretrained(name_or_path, device, revision)
+        return cls(model, tok, device, batch_size)
+
     def rerank(self, query, candidates, top_k=None):
         """-> [(index into candidates, score)], best first, at most top_k."""
         if len(candidates) == 0:
