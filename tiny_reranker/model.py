@@ -15,7 +15,7 @@ import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
-from tiny_bert import TinyBERT
+from tiny_bert import TinyBERT, run_blocks
 
 
 def listwise_loss(scores, target=None, mask=None):
@@ -169,8 +169,7 @@ class MediaCrossEncoder(nn.Module):
         keep = torch.cat([idx.new_ones(idx.size(0), 1 + M.size(1), dtype=torch.bool),
                           idx[:, 1:] != self.bert.config.pad_id], dim=1)  # (B, 1 + P + s - 1)
         X = bert.drop(X)
-        for block in bert.h:
-            X = block(X, keep)
+        X = run_blocks(bert.h, X, keep)
         H = bert.ln_f(X)
         return self.head(self.drop(H[:, 0])).squeeze(-1)
 

@@ -13,6 +13,7 @@ import random
 from dataclasses import asdict
 
 import torch
+from tiny_bert import set_grad_checkpointing
 from tiny_bert.runtime import parse_config_args, resolve_device, setup_torch
 from tiny_bert.training import autocast
 
@@ -31,6 +32,7 @@ def main(argv=None):
         s = json.load(open(stats))
         mcfg.mel_mean, mcfg.mel_std = s["mel_mean"], s["mel_std"]
     setup_torch(cfg.seed)
+    set_grad_checkpointing(cfg.grad_checkpoint)
     device = resolve_device(cfg.device)
     ctx = autocast(device, cfg.dtype)
     model, tok = init_model(mcfg, cfg.bert_ckpt, cfg.init_from, device)
