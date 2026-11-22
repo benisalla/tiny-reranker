@@ -28,13 +28,16 @@ from tiny_reranker.embedder import embedder_ready, embedder_stamp, first_stage_t
 from tiny_reranker.metrics import media_metrics, text_metrics
 from tiny_reranker.model import count_params
 
+# NO_BERT=1 (tiny-bert not trained yet): the "main" models start from random weights
+INIT = "random init" if os.environ.get("NO_BERT") == "1" else "tiny-bert init"
+
 TEXT_SETS = {"squad_dev": "SQuAD dev", "msmarco_dev": "MS MARCO dev (v1.1 subset)", "scifact": "BeIR SciFact"}
 NAMES = {
     "bm25": "BM25", "embedder": "tiny-embedder (bi-encoder)",
-    "text": "tiny-reranker · tiny-bert init", "text_scratch": "tiny-reranker · random init",
+    "text": f"tiny-reranker · {INIT}", "text_scratch": "tiny-reranker · random init",
     "minilm": "MiniLM-L6 cross-encoder (reference: 22M params, pre-trained BERT + full MS MARCO)",
-    "image": "tiny-reranker image · tiny-bert init", "image_scratch": "tiny-reranker image · random init",
-    "audio": "tiny-reranker audio · tiny-bert init", "audio_scratch": "tiny-reranker audio · random init",
+    "image": f"tiny-reranker image · {INIT}", "image_scratch": "tiny-reranker image · random init",
+    "audio": f"tiny-reranker audio · {INIT}", "audio_scratch": "tiny-reranker audio · random init",
 }
 REFERENCE = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
