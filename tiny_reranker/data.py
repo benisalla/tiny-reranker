@@ -306,6 +306,7 @@ class MediaListwiseData:
         self.media = MediaStore(root, z["files"], z["media_file"], z["media_row"], modality, cfg)
         self.captions = [str(c) for c in z["captions"]]
         self.media_of = z["media_of_caption"].astype(np.int64)  # (C,)
+        self.hard_frac = 1.0  # share of the negatives taken from hard_negs (training sets it from cfg.hard_negatives)
         self.hard_negs = z["hard_negs"].astype(np.int64) if "hard_negs" in z else None  # (C, K)
         self.topk = z["topk"].astype(np.int64) if "topk" in z else None  # (C, K) test: the first stage's ranking
         self.labels = z["labels"].astype(np.int64) if "labels" in z else None  # (N,) class of each clip, if any
@@ -322,7 +323,7 @@ class MediaListwiseData:
 
     def negatives(self, i, k, rng):
         pool = [m for m in (self.hard_negs[i] if self.hard_negs is not None else []) if not self.is_positive(i, m)]
-        picked = rng.sample(pool, min(k, len(pool)))
+        picked = rng.sample(pool, min(round(k * self.hard_frac), len(pool)))  # the rest: random media
         while len(picked) < k:
             m = rng.randrange(len(self.media))
             if not self.is_positive(i, m) and m not in picked:

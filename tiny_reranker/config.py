@@ -13,6 +13,12 @@ class ModelConfig:
 
     modality: str = "text"  # "text", "image" or "audio"
     max_len: int = 192  # text tokens: query + passage (text) or the caption (image / audio), with [CLS] [SEP]
+    # image / audio media tokens: "patches" = a Conv2d patch embedding learned from scratch, "embedder" = tiny-embedder's
+    # trained image / audio tower (its patch tokens), set by init_from=embedder, which also copies its text tower
+    media_init: str = "patches"
+    tower: str = ""  # media_init="embedder": the tower's tiny-embedder model_args (JSON), to rebuild it when loading
+    freeze_tower: bool = True  # keep the embedder tower as trained (only the joint encoder + head learn)
+    residual: bool = True  # media_init="embedder": score = tiny-embedder's similarity + a learned correction (starts at 0)
 
     # ---- image: square RGB pictures (tiny-embedder's 96 px center of 108 px) cut into patch_size squares ----
     image_size: int = 96
@@ -72,6 +78,7 @@ class TrainConfig:
     data_dir: str = "./data"
     sources: str = "msmarco:0.4,nq:0.2,gooaq:0.2,squad:0.2"  # text: training sets and their share of a batch
     n_negatives: int = 7  # hard negatives per query: listwise softmax over 1 positive + n_negatives
+    hard_negatives: float = 1.0  # image / audio: share of the training negatives that are hard (the rest random)
     batch_size: int = 16  # queries per micro-batch (each with 1 + n_negatives candidates)
     grad_accum_steps: int = 1
 

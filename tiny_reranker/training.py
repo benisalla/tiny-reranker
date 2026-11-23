@@ -23,9 +23,16 @@ def text_val_mrr(model, data, device, ctx, n_queries=300):
         idx, _ = data.batch([i], None, device)  # (1, n, s)
         with ctx:
             s = model(idx)[0][0].float().cpu()
-        ranked.append(torch.argsort(s, descending=True).tolist())
+        ranked.append(pessimistic_order(s))
     model.train()
     return mrr(ranked, [{0: 1}] * len(ranked))
+
+
+def pessimistic_order(s):
+    """Candidates best first, the positive (candidate 0) AFTER every candidate with the same score: a model giving
+    every candidate the same score ranks the positive last, not first."""
+    s = s.float().cpu()
+    return sorted(range(len(s)), key=lambda j: (-s[j].item(), j == 0))
 
 
 @torch.no_grad()
@@ -35,22 +42,25 @@ def media_val_recall(model, data, device, ctx, n_queries=300, n_candidates=32, c
     hits = []
     for i in range(0, min(n_queries, len(data)), chunk):
         ix = list(range(i, min(i + chunk, n_queries, len(data))))
-        idx, media, _ = data.batch(ix, n_candidates - 1, device, rng=_FixedRng())
+        idx, media, _ = data.batch(ix, n_candidates - 1, device, rng=_FixedRng(i))
         with ctx:
             S = model(idx, media)[0].float()
-        hits += (S.argmax(-1) == 0).tolist()
+        hits += (S[:, 0] > S[:, 1:].max(-1).values).tolist()  # a tie is a miss (a collapsed model scores 0)
     model.train()
     return float(np.mean(hits))
 
 
 class _FixedRng:
-    """Deterministic 'sampling' for validation: the hardest negatives first."""
+    """Deterministic 'sampling' for validation: the hardest negatives first; random fill-ins differ per `seed`."""
+
+    def __init__(self, seed=0):
+        self.i = seed * 104729
 
     def sample(self, pool, k):
         return list(pool)[:k]
 
     def randrange(self, n):
-        self.i = (getattr(self, "i", 0) + 7919) % n
+        self.i = (self.i + 7919) % n
         return self.i
 
 

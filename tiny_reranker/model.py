@@ -11,11 +11,15 @@ token. Slower (one forward pass per pair) but much sharper: the second stage aft
 Training is listwise: each query comes with 1 positive and k hard negatives, the scores of the 1 + k candidates
 go through a softmax and the loss is -log p(positive).
 """
+import json
+
 import torch
 import torch.nn as nn
 from torch.nn import functional as F
 
 from tiny_bert import TinyBERT, run_blocks
+
+from tiny_reranker.towers import FirstStage, build_tower
 
 
 def listwise_loss(scores, target=None, mask=None):
@@ -135,10 +139,25 @@ class MediaCrossEncoder(nn.Module):
         self.config = config
         self.bert = strip_mlm(bert)
         e = bert.config.n_embd
-        if config.modality == "image":
-            self.patch = PatchEmbed(config.channels, config.patch_size, config.n_patches, e)
+        self.from_embedder = config.media_init == "embedder"
+        if self.from_embedder:  # tiny-embedder's trained tower gives the media tokens (init_model loads its weights)
+            t = json.loads(config.tower)
+            self.tower = build_tower(config.modality, t)
+            self.media_proj = nn.Linear(t["enc_embd"], e, bias=False)
+            with torch.no_grad():
+                if t["enc_embd"] == e:
+                    self.media_proj.weight.copy_(torch.eye(e))
+                else:
+                    nn.init.orthogonal_(self.media_proj.weight)
+            if config.freeze_tower:
+                self.tower.requires_grad_(False)
+            self.first_stage = FirstStage(bert.config, t) if config.residual else None
         else:
-            self.patch = PatchEmbed(1, (config.patch_mels, config.patch_frames), config.n_patches, e)
+            assert config.media_init == "patches", config.media_init
+            if config.modality == "image":
+                self.patch = PatchEmbed(config.channels, config.patch_size, config.n_patches, e)
+            else:
+                self.patch = PatchEmbed(1, (config.patch_mels, config.patch_frames), config.n_patches, e)
         self.media_type = nn.Parameter(torch.zeros(e))  # marks the media tokens (text tokens get none)
         self.drop = nn.Dropout(bert.config.drop_rate)
         self.head = nn.Linear(e, 1)
@@ -149,6 +168,23 @@ class MediaCrossEncoder(nn.Module):
         if rotary.max_positions < need:
             rotary.max_positions = need
             rotary.reset_buffers()
+
+    def train(self, mode=True):
+        super().train(mode)
+        if self.from_embedder and self.config.freeze_tower:
+            self.tower.eval()  # a frozen tower stays exactly as trained (no dropout)
+        if getattr(self, "first_stage", None) is not None:
+            self.first_stage.eval()
+        return self
+
+    def media_tokens(self, media):
+        """media (B, ...) -> tokens (B, P, e), keep (B, P), the tower's raw tokens (or None)"""
+        if self.from_embedder:
+            with torch.set_grad_enabled(torch.is_grad_enabled() and not self.config.freeze_tower):
+                M, keep = self.tower(media)
+            return self.media_proj(M), keep, M
+        M = self.patch(self.prepare(media).float())
+        return M, torch.ones(M.shape[:2], dtype=torch.bool, device=M.device), None
 
     def prepare(self, media):
         """uint8 RGB (.., H, W, 3) or (.., 3, H, W) -> float in [-1, 1]; audio log-mel gets a channel axis."""
@@ -163,15 +199,21 @@ class MediaCrossEncoder(nn.Module):
     def score_pairs(self, idx, media):
         """idx (B, s), media (B, C, H, W) -> (B,)"""
         bert = self.bert.transformer
-        M = self.patch(self.prepare(media).float()) + self.media_type  # (B, P, e)
+        M, media_keep, raw = self.media_tokens(media)
+        base = None
+        if getattr(self, "first_stage", None) is not None:
+            with torch.no_grad():
+                base = self.first_stage(idx, raw, media_keep)  # (B,) tiny-embedder's own score
+        M = M + self.media_type  # (B, P, e)
         T = bert.wte(idx)  # (B, s, e)
         X = torch.cat([T[:, :1], M.to(T.dtype), T[:, 1:]], dim=1)  # [CLS] media text
-        keep = torch.cat([idx.new_ones(idx.size(0), 1 + M.size(1), dtype=torch.bool),
+        keep = torch.cat([idx.new_ones(idx.size(0), 1, dtype=torch.bool), media_keep,
                           idx[:, 1:] != self.bert.config.pad_id], dim=1)  # (B, 1 + P + s - 1)
         X = bert.drop(X)
         X = run_blocks(bert.h, X, keep)
         H = bert.ln_f(X)
-        return self.head(self.drop(H[:, 0])).squeeze(-1)
+        score = self.head(self.drop(H[:, 0])).squeeze(-1)
+        return score if base is None else score.float() + base
 
     def forward(self, idx, media, target=None):
         b, n = media.shape[:2]

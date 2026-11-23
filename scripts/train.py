@@ -62,15 +62,19 @@ def main(argv=None):
         size = mcfg.image_size if mcfg.modality == "image" else None
         train_set = MediaListwiseData(os.path.join(folder, "train.npz"), tok, mcfg.max_len, size, cfg=mcfg)
         val_set = MediaListwiseData(os.path.join(folder, "val.npz"), tok, mcfg.max_len, size, cfg=mcfg)
+        train_set.hard_frac = cfg.hard_negatives
         print(f"  {len(train_set)} train captions / {len(train_set.media)} media | {len(val_set)} val captions | "
-              f"hard negatives: {train_set.hard_negs is not None}")
+              f"hard negatives: {train_set.hard_negs is not None} ({cfg.hard_negatives:.0%} of the training negatives)")
         rng, vrng = random.Random(cfg.seed), random.Random(0)
         get_batch_fns = {"train": lambda: train_set.random_batch(cfg.batch_size, cfg.n_negatives, device, rng),
                          "val": lambda: val_set.random_batch(cfg.batch_size, cfg.n_negatives, device, vrng)}
 
         def eval_fn(m):
             r1 = media_val_recall(m, val_set, device, ctx, cfg.eval_queries)
-            return {"score": r1, "val_r@1_of_32": r1}
+            val_set.hard_frac = 0.0  # also with 31 random negatives: shows learning before the hard ones move
+            r1_easy = media_val_recall(m, val_set, device, ctx, cfg.eval_queries)
+            val_set.hard_frac = 1.0
+            return {"score": r1, "val_r@1_of_32": r1, "val_r@1_of_32_random": r1_easy}
 
     optimizer = build_optimizer(model, cfg)
     best = train(model, tok, optimizer, cfg, get_batch_fns, eval_fn, ctx,
