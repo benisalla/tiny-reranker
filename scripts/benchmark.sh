@@ -33,7 +33,7 @@ if [ "${QUICK:-0}" = "1" ]; then
 else
     CKPT=checkpoints; LOGS=logs; SITE=docs; DATA=data
     BERT=${BERT:-../tiny-bert/checkpoints/pretrain.pt}
-    TEXT_STEPS=${TEXT_STEPS:-10000}; IMAGE_STEPS=${IMAGE_STEPS:-12000}; AUDIO_STEPS=${AUDIO_STEPS:-10000}
+    TEXT_STEPS=${TEXT_STEPS:-10000}; IMAGE_STEPS=${IMAGE_STEPS:-10000}; AUDIO_STEPS=${AUDIO_STEPS:-6000}
     EVAL_EVERY=500; LIMIT=""; DEV=""; MEDIA_LIMIT=""; MINE_DEV=""
 fi
 mkdir -p "$CKPT" "$LOGS" "$SITE/assets/plots"
@@ -73,9 +73,10 @@ for m in image audio; do
     $PY -c "import numpy as np,sys; sys.exit('hard_negs' not in np.load('$DATA/$m/train.npz'))" 2>/dev/null \
         || { echo "   no $DATA/$m with tiny-embedder hard negatives yet: skipped"; continue; }
     S=$([ $m = image ] && echo $IMAGE_STEPS || echo $AUDIO_STEPS)
-    stage "$m: tiny-bert init, then random init (1 positive + 7 tiny-embedder hard negatives)"
-    train $m $m $INIT $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
-    [ "$INIT" = scratch ] || train ${m}_scratch $m scratch $S --max_len 64 --learning_rate 2e-4 --min_lr 2e-5
+    # on top of tiny-embedder's finished model: its tower gives the media tokens, its similarity the base score, the
+    # cross-encoder learns a correction (from scratch, the joint model stayed at chance). float32: bfloat16 stalled on MPS
+    stage "$m: on tiny-embedder's $m model (1 positive + 7 tiny-embedder hard negatives)"
+    train $m $m embedder $S --max_len 64 --dtype float32 --learning_rate 1e-4 --min_lr 1e-5
     [ "${QUICK:-0}" = "1" ] || touch "$CKPT/$m.DONE"
 done
 if [ "${QUICK:-0}" = "1" ]; then for n in text image audio; do [ -f "$CKPT/$n.pt" ] && touch "$CKPT/$n.DONE"; done; fi

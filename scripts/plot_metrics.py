@@ -57,7 +57,8 @@ def save(fig, out, name):
 
 
 def training(ckpt_dir, out, modality):
-    runs = [(modality, BLUE, INIT), (f"{modality}_scratch", ORANGE, "random init")]
+    main = INIT if modality == "text" else "on tiny-embedder"
+    runs = [(modality, BLUE, main), (f"{modality}_scratch", ORANGE, "random init")]
     logs = {n: read(os.path.join(ckpt_dir, f"{n}.pt.metrics.jsonl")) for n, _, _ in runs}
     if not any(t for t, _ in logs.values()):
         return

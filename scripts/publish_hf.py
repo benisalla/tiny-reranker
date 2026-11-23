@@ -209,7 +209,8 @@ def main():
         params = sum(v.numel() for k, v in ck["model"].items() if not k.endswith("lm_head.weight"))
         init = ck.get("init") or ("tiny-bert" if ck["model_args"].get("bert_init", True) else "scratch")
         init = {"bert": "tiny-bert (pre-trained)", "tiny-bert": "tiny-bert (pre-trained)",
-                "scratch": "random weights (tiny-bert's tokenizer)"}.get(init, init)
+                "scratch": "random weights (tiny-bert's tokenizer)",
+                "embedder": "tiny-embedder's trained model (frozen tower + base score, learned correction)"}.get(init, init)
         repo_id = f"{args.owner}/{REPO}-{name}"
         folder = os.path.join(args.out, f"{REPO}-{name}")
         shutil.rmtree(folder, ignore_errors=True)

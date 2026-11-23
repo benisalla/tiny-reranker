@@ -36,8 +36,8 @@ NAMES = {
     "bm25": "BM25", "embedder": "tiny-embedder (bi-encoder)",
     "text": f"tiny-reranker · {INIT}", "text_scratch": "tiny-reranker · random init",
     "minilm": "MiniLM-L6 cross-encoder (reference: 22M params, pre-trained BERT + full MS MARCO)",
-    "image": f"tiny-reranker image · {INIT}", "image_scratch": "tiny-reranker image · random init",
-    "audio": f"tiny-reranker audio · {INIT}", "audio_scratch": "tiny-reranker audio · random init",
+    "image": "tiny-reranker image · on tiny-embedder", "image_scratch": "tiny-reranker image · random init",
+    "audio": "tiny-reranker audio · on tiny-embedder", "audio_scratch": "tiny-reranker audio · random init",
 }
 REFERENCE = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 
@@ -123,13 +123,25 @@ def eval_text(args, out):
 
 
 def load_test_media(path, modality, cfg=None):
-    """Test media as the reranker reads them: the 96 px center of tiny-embedder's 108 px pictures, or the log-mels
-    (normalised, pooled, the first 20 s), read from tiny-embedder's files."""
-    data = MediaListwiseData(path, _NoTok(), image_size=ModelConfig().image_size if modality == "image" else None, cfg=cfg)
+    """Test media as a reranker with config `cfg` reads them: the center of tiny-embedder's 108 px pictures, or the
+    log-mels (normalised and pooled as cfg says, its first window), read from tiny-embedder's files."""
+    size = (cfg or ModelConfig()).image_size
+    data = MediaListwiseData(path, _NoTok(), image_size=size if modality == "image" else None, cfg=cfg)
     media = data.media.get(np.arange(len(data.media)))
     if modality == "image":
-        media = crop_images(media, ModelConfig().image_size, train=False)
+        media = crop_images(media, size, train=False)
     return torch.from_numpy(np.ascontiguousarray(media))
+
+
+_MEDIA = {}
+
+
+def media_for(path, modality, reranker):
+    """load_test_media with the reranker's own config (an embedder-based audio reranker reads 10.24 s, unpooled)."""
+    key = (path, json.dumps(reranker.cfg.to_dict(), sort_keys=True))
+    if key not in _MEDIA:
+        _MEDIA[key] = load_test_media(path, modality, reranker.cfg)
+    return _MEDIA[key]
 
 
 class _NoTok:
@@ -170,7 +182,6 @@ def eval_media(args, modality, out):
         if "topk" not in z:
             print(f"  {key}: no tiny-embedder top-k yet (prepare_data.py --mine): skipped")
             continue
-        media = load_test_media(path, modality, audio_config(args.data_dir) if modality == "audio" else None)
         captions = [str(c) for c in z["captions"]]
         media_of = z["media_of_caption"]
         labels = z["labels"] if "labels" in z else None
@@ -183,7 +194,7 @@ def eval_media(args, modality, out):
             return {int(media_of[i]): 1}
 
         relevant = [rel(i) for i in range(n)]
-        res = {"label": label, "queries": n, "media": len(media), "k": int(topk.shape[1]),
+        res = {"label": label, "queries": n, "media": len(z["media_file"]), "k": int(topk.shape[1]),
                "first_stage": {"embedder": media_metrics([list(map(int, t)) for t in topk[:n]], relevant)},
                "reranked": {}}
         for name in (modality, f"{modality}_scratch"):
@@ -192,6 +203,7 @@ def eval_media(args, modality, out):
                 continue
             r = rerankers.get(name) or cls.load(p, args.device)
             rerankers[name] = r
+            media = media_for(path, modality, r)
             ranked = []
             for i in range(n):
                 c = topk[i]
@@ -225,9 +237,8 @@ def latency(args, out):
                 p = os.path.join(args.ckpt_dir, f"{name}.pt")
                 if os.path.exists(p) and os.path.exists(path) and "topk" in np.load(path):
                     z = np.load(path)
-                    cfg = audio_config(args.data_dir) if modality == "audio" else None
-                    media, caps, topk = load_test_media(path, modality, cfg), z["captions"], z["topk"][:, :args.media_k]
                     r = cls.load(p, device)
+                    media, caps, topk = media_for(path, modality, r), z["captions"], z["topk"][:, :args.media_k]
                     jobs[name] = (lambda media=media, caps=caps, topk=topk: [
                         (str(caps[i]), media[torch.from_numpy(topk[i].astype(np.int64))]) for i in range(12)],
                         r.score_media, int(topk.shape[1]))
