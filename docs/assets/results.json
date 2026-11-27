@@ -1,0 +1,361 @@
+{
+ "text": {
+  "squad_dev": {
+   "label": "SQuAD dev",
+   "queries": 1000,
+   "passages": 2067,
+   "k": 100,
+   "first_stage": {
+    "bm25": {
+     "mrr@10": 0.8260972222222223,
+     "ndcg@10": 0.8537979612143607,
+     "recall@1": 0.761,
+     "recall@5": 0.909,
+     "recall@100": 0.987
+    },
+    "embedder": {
+     "mrr@10": 0.41818611111111115,
+     "ndcg@10": 0.4740057612692418,
+     "recall@1": 0.312,
+     "recall@5": 0.554,
+     "recall@100": 0.895
+    }
+   },
+   "reranked": {
+    "bm25": {
+     "text": {
+      "mrr@10": 0.03680079365079365,
+      "ndcg@10": 0.05767137534931688,
+      "recall@1": 0.014,
+      "recall@5": 0.05,
+      "recall@100": 0.987
+     },
+     "minilm": {
+      "mrr@10": 0.9088047619047619,
+      "ndcg@10": 0.9247660433399572,
+      "recall@1": 0.866,
+      "recall@5": 0.96,
+      "recall@100": 0.987
+     }
+    },
+    "embedder": {
+     "text": {
+      "mrr@10": 0.027847619047619048,
+      "ndcg@10": 0.043798995994744676,
+      "recall@1": 0.009,
+      "recall@5": 0.044,
+      "recall@100": 0.895
+     },
+     "minilm": {
+      "mrr@10": 0.8334801587301588,
+      "ndcg@10": 0.8471228411967713,
+      "recall@1": 0.796,
+      "recall@5": 0.878,
+      "recall@100": 0.895
+     }
+    }
+   }
+  },
+  "msmarco_dev": {
+   "label": "MS MARCO dev (v1.1 subset)",
+   "queries": 1000,
+   "passages": 81039,
+   "k": 100,
+   "first_stage": {
+    "bm25": {
+     "mrr@10": 0.38254801587301585,
+     "ndcg@10": 0.46591504137823053,
+     "recall@1": 0.20475,
+     "recall@5": 0.5820833333333333,
+     "recall@100": 0.9168333333333334
+    },
+    "embedder": {
+     "mrr@10": 0.24241904761904767,
+     "ndcg@10": 0.29507143600257235,
+     "recall@1": 0.1320833333333333,
+     "recall@5": 0.3533333333333334,
+     "recall@100": 0.7775
+    }
+   },
+   "reranked": {
+    "bm25": {
+     "text": {
+      "mrr@10": 0.07586031746031745,
+      "ndcg@10": 0.10144034918448952,
+      "recall@1": 0.0325,
+      "recall@5": 0.11916666666666667,
+      "recall@100": 0.9168333333333334
+     },
+     "minilm": {
+      "mrr@10": 0.6054873015873016,
+      "ndcg@10": 0.6727257289788197,
+      "recall@1": 0.41575,
+      "recall@5": 0.8183333333333332,
+      "recall@100": 0.9168333333333334
+     }
+    },
+    "embedder": {
+     "text": {
+      "mrr@10": 0.02197579365079365,
+      "ndcg@10": 0.03276290268795538,
+      "recall@1": 0.0065,
+      "recall@5": 0.038,
+      "recall@100": 0.7775
+     },
+     "minilm": {
+      "mrr@10": 0.5222345238095238,
+      "ndcg@10": 0.5739216281386379,
+      "recall@1": 0.35875,
+      "recall@5": 0.6913333333333334,
+      "recall@100": 0.7775
+     }
+    }
+   }
+  },
+  "scifact": {
+   "label": "BeIR SciFact",
+   "queries": 300,
+   "passages": 5183,
+   "k": 100,
+   "first_stage": {
+    "bm25": {
+     "mrr@10": 0.6298306878306879,
+     "ndcg@10": 0.660773527067254,
+     "recall@1": 0.5275,
+     "recall@5": 0.7126111111111111,
+     "recall@100": 0.8858888888888888
+    },
+    "embedder": {
+     "mrr@10": 0.23511243386243383,
+     "ndcg@10": 0.2532441788216583,
+     "recall@1": 0.1665,
+     "recall@5": 0.2965,
+     "recall@100": 0.566111111111111
+    }
+   },
+   "reranked": {
+    "bm25": {
+     "text": {
+      "mrr@10": 0.014231481481481482,
+      "ndcg@10": 0.020667248435140752,
+      "recall@1": 0.0011111111111111111,
+      "recall@5": 0.026111111111111113,
+      "recall@100": 0.8858888888888888
+     },
+     "minilm": {
+      "mrr@10": 0.6403267195767196,
+      "ndcg@10": 0.6641593558759862,
+      "recall@1": 0.5315,
+      "recall@5": 0.7378333333333333,
+      "recall@100": 0.8858888888888888
+     }
+    },
+    "embedder": {
+     "text": {
+      "mrr@10": 0.00830952380952381,
+      "ndcg@10": 0.0116898508227761,
+      "recall@1": 0.0033333333333333335,
+      "recall@5": 0.0061111111111111106,
+      "recall@100": 0.566111111111111
+     },
+     "minilm": {
+      "mrr@10": 0.4871150793650793,
+      "ndcg@10": 0.49126849096509223,
+      "recall@1": 0.4137222222222222,
+      "recall@5": 0.5281111111111111,
+      "recall@100": 0.566111111111111
+     }
+    }
+   }
+  }
+ },
+ "media": {
+  "image/test": {
+   "label": "Flickr30k test",
+   "queries": 5000,
+   "media": 1000,
+   "k": 50,
+   "first_stage": {
+    "embedder": {
+     "recall@1": 0.1044,
+     "recall@5": 0.2834,
+     "recall@10": 0.3896
+    }
+   },
+   "reranked": {
+    "image": {
+     "recall@1": 0.1042,
+     "recall@5": 0.2834,
+     "recall@10": 0.3902
+    }
+   }
+  },
+  "image/test_coco": {
+   "label": "COCO test (Karpathy 5k)",
+   "queries": 25010,
+   "media": 5000,
+   "k": 50,
+   "first_stage": {
+    "embedder": {
+     "recall@1": 0.04650139944022391,
+     "recall@5": 0.14938024790083967,
+     "recall@10": 0.23006797281087565
+    }
+   },
+   "reranked": {
+    "image": {
+     "recall@1": 0.046701319472211116,
+     "recall@5": 0.14906037584966014,
+     "recall@10": 0.23042782886845262
+    }
+   }
+  },
+  "audio/test": {
+   "label": "Clotho test",
+   "queries": 5210,
+   "media": 1045,
+   "k": 50,
+   "first_stage": {
+    "embedder": {
+     "recall@1": 0.05105566218809981,
+     "recall@5": 0.18790786948176583,
+     "recall@10": 0.28790786948176583
+    }
+   },
+   "reranked": {
+    "audio": {
+     "recall@1": 0.04952015355086373,
+     "recall@5": 0.18061420345489443,
+     "recall@10": 0.2756238003838772
+    }
+   }
+  },
+  "audio/test_audiocaps": {
+   "label": "AudioCaps test",
+   "queries": 957,
+   "media": 957,
+   "k": 50,
+   "first_stage": {
+    "embedder": {
+     "recall@1": 0.11494252873563218,
+     "recall@5": 0.3500522466039707,
+     "recall@10": 0.48798328108672934
+    }
+   },
+   "reranked": {
+    "audio": {
+     "recall@1": 0.11703239289446186,
+     "recall@5": 0.3448275862068966,
+     "recall@10": 0.48484848484848486
+    }
+   }
+  },
+  "audio/test_musiccaps": {
+   "label": "MusicCaps held-out 15% (music)",
+   "queries": 803,
+   "media": 803,
+   "k": 50,
+   "first_stage": {
+    "embedder": {
+     "recall@1": 0.043586550435865505,
+     "recall@5": 0.18929016189290163,
+     "recall@10": 0.29638854296388545
+    }
+   },
+   "reranked": {
+    "audio": {
+     "recall@1": 0.0410958904109589,
+     "recall@5": 0.18929016189290163,
+     "recall@10": 0.3026151930261519
+    }
+   }
+  }
+ },
+ "image": {
+  "label": "Flickr30k test",
+  "queries": 5000,
+  "media": 1000,
+  "k": 50,
+  "first_stage": {
+   "embedder": {
+    "recall@1": 0.1044,
+    "recall@5": 0.2834,
+    "recall@10": 0.3896
+   }
+  },
+  "reranked": {
+   "image": {
+    "recall@1": 0.1042,
+    "recall@5": 0.2834,
+    "recall@10": 0.3902
+   }
+  }
+ },
+ "audio": {
+  "label": "Clotho test",
+  "queries": 5210,
+  "media": 1045,
+  "k": 50,
+  "first_stage": {
+   "embedder": {
+    "recall@1": 0.05105566218809981,
+    "recall@5": 0.18790786948176583,
+    "recall@10": 0.28790786948176583
+   }
+  },
+  "reranked": {
+   "audio": {
+    "recall@1": 0.04952015355086373,
+    "recall@5": 0.18061420345489443,
+    "recall@10": 0.2756238003838772
+   }
+  }
+ },
+ "latency": {
+  "text": {
+   "candidates": 100,
+   "mps": 81.6721459996188,
+   "cpu": 223.0437500111293
+  },
+  "minilm": {
+   "candidates": 100,
+   "mps": 185.416937500122,
+   "cpu": 438.1556879961863
+  },
+  "image": {
+   "candidates": 50,
+   "mps": 32.659271484590136,
+   "cpu": 95.07685450080317
+  },
+  "audio": {
+   "candidates": 50,
+   "mps": 104.29045849014074,
+   "cpu": 317.7724169945577
+  }
+ },
+ "models": {
+  "text": {
+   "params": 9014785
+  },
+  "minilm": {
+   "params": 22713601
+  },
+  "image": {
+   "params": 23239426
+  },
+  "audio": {
+   "params": 23195394
+  }
+ },
+ "names": {
+  "bm25": "BM25",
+  "embedder": "tiny-embedder (bi-encoder)",
+  "text": "tiny-reranker \u00b7 random init",
+  "text_scratch": "tiny-reranker \u00b7 random init",
+  "minilm": "MiniLM-L6 cross-encoder (reference: 22M params, pre-trained BERT + full MS MARCO)",
+  "image": "tiny-reranker image \u00b7 on tiny-embedder",
+  "image_scratch": "tiny-reranker image \u00b7 random init",
+  "audio": "tiny-reranker audio \u00b7 on tiny-embedder",
+  "audio_scratch": "tiny-reranker audio \u00b7 random init"
+ }
+}

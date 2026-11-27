@@ -1,6 +1,19 @@
 {
- "generated": "2026-11-21",
- "models": {},
+ "generated": "2026-11-27",
+ "models": {
+  "text": {
+   "file": "text.pt",
+   "steps": 9500
+  },
+  "image": {
+   "file": "image.pt",
+   "steps": 0
+  },
+  "audio": {
+   "file": "audio.pt",
+   "steps": 0
+  }
+ },
  "text": [
   {
    "dataset": "SQuAD dev",
@@ -26,6 +39,28 @@
     {
      "text": "The biodiversity of plant species is the highest on Earth with one 2001 study finding a quarter square kilometer (62 acres) of Ecuadorian rainforest supports more than 1,100 tree species. A study in 1999 found one square kilometer (247 acres) of Amazon rainforest can contain about 90,790 tonnes of living plants. The average plant biomass is estimated at 356 ",
      "match": false
+    }
+   ],
+   "reranked": [
+    {
+     "bm25_rank": 2,
+     "score": 0.287
+    },
+    {
+     "bm25_rank": 4,
+     "score": 0.217
+    },
+    {
+     "bm25_rank": 5,
+     "score": 0.164
+    },
+    {
+     "bm25_rank": 3,
+     "score": 0.151
+    },
+    {
+     "bm25_rank": 1,
+     "score": 0.013
     }
    ]
   },
@@ -54,6 +89,28 @@
      "text": "Tip. 1  To oven-roast a tri-tip, prepare meat with rub and refrigerate as instructed. 2  Heat oven to 350 degrees. 3  Add 2 tablespoons of olive oil or other cooking oil to a large, heavy ovenproof pan. 4  On stovetop, heat on high until pan is very hot, then add tri-tip, fat side down. 1 On stovetop, heat on high until pan is very hot, then add tri-tip, fat",
      "match": false
     }
+   ],
+   "reranked": [
+    {
+     "bm25_rank": 2,
+     "score": 1.286
+    },
+    {
+     "bm25_rank": 3,
+     "score": 1.065
+    },
+    {
+     "bm25_rank": 1,
+     "score": 1.003
+    },
+    {
+     "bm25_rank": 4,
+     "score": 0.971
+    },
+    {
+     "bm25_rank": 5,
+     "score": 0.653
+    }
    ]
   },
   {
@@ -81,6 +138,28 @@
      "text": "Depletion of glutathione induces 4-hydroxynonenal protein adducts and hydroxyurea teratogenicity in the organogenesis stage mouse embryo.. Glutathione (GSH) homeostasis is important during organogenesis. To elucidate the impact of GSH depletion in organogenesis stage embryos on oxidative stress and drug teratogenicity, l-buthionine-S,R-sulfoximine (BSO) was ",
      "match": false
     }
+   ],
+   "reranked": [
+    {
+     "bm25_rank": 1,
+     "score": 0.501
+    },
+    {
+     "bm25_rank": 4,
+     "score": 0.317
+    },
+    {
+     "bm25_rank": 5,
+     "score": 0.303
+    },
+    {
+     "bm25_rank": 2,
+     "score": -0.117
+    },
+    {
+     "bm25_rank": 3,
+     "score": -0.408
+    }
    ]
   }
  ],
@@ -90,20 +169,38 @@
     "caption": "A girl is in a field surrounded by trees and pushing a pink scooter on the grass.",
     "candidates": [
      {
+      "media": "assets/examples/flickr_2673209105.webp",
+      "match": false
+     },
+     {
+      "media": "assets/examples/flickr_2870426310.webp",
+      "match": false
+     },
+     {
       "media": "assets/examples/flickr_2936693681.webp",
       "match": true
      },
      {
-      "media": "assets/examples/flickr_7187734520.webp",
+      "media": "assets/examples/flickr_2847514745.webp",
       "match": false
+     }
+    ],
+    "reranked": [
+     {
+      "first_rank": 1,
+      "score": 15.281
      },
      {
-      "media": "assets/examples/flickr_4539608494.webp",
-      "match": false
+      "first_rank": 2,
+      "score": 14.389
      },
      {
-      "media": "assets/examples/flickr_3341077091.webp",
-      "match": false
+      "first_rank": 3,
+      "score": 13.791
+     },
+     {
+      "first_rank": 4,
+      "score": 13.466
      }
     ]
    },
@@ -111,25 +208,43 @@
     "caption": "Four motorcycle racers are on a dirt track.",
     "candidates": [
      {
-      "media": "assets/examples/flickr_4926882194.webp",
+      "media": "assets/examples/flickr_7890007278.webp",
       "match": false
      },
      {
-      "media": "assets/examples/flickr_3717309680.webp",
-      "match": true
-     },
-     {
-      "media": "assets/examples/flickr_4789309483.webp",
+      "media": "assets/examples/flickr_479807465.webp",
       "match": false
      },
      {
-      "media": "assets/examples/flickr_280007961.webp",
+      "media": "assets/examples/flickr_8220955383.webp",
       "match": false
+     },
+     {
+      "media": "assets/examples/flickr_3715669736.webp",
+      "match": false
+     }
+    ],
+    "reranked": [
+     {
+      "first_rank": 1,
+      "score": 16.141
+     },
+     {
+      "first_rank": 2,
+      "score": 16.047
+     },
+     {
+      "first_rank": 3,
+      "score": 15.071
+     },
+     {
+      "first_rank": 4,
+      "score": 14.975
      }
     ]
    }
   ],
-  "first_stage": "random",
+  "first_stage": "tiny-embedder",
   "n_media": 1000
  },
  "audio": {
@@ -140,38 +255,56 @@
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_512.ogg",
-       "mp3": "assets/examples/clotho_512.mp3"
+       "ogg": "assets/examples/clotho_253.ogg",
+       "mp3": "assets/examples/clotho_253.mp3"
       },
       "match": false,
-      "seconds_of": 19.35
+      "seconds_of": 16.35
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_940.ogg",
-       "mp3": "assets/examples/clotho_940.mp3"
+       "ogg": "assets/examples/clotho_177.ogg",
+       "mp3": "assets/examples/clotho_177.mp3"
       },
       "match": false,
-      "seconds_of": 24.2
+      "seconds_of": 15.9
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_25.ogg",
-       "mp3": "assets/examples/clotho_25.mp3"
+       "ogg": "assets/examples/clotho_451.ogg",
+       "mp3": "assets/examples/clotho_451.mp3"
       },
       "match": false,
-      "seconds_of": 20.65
+      "seconds_of": 29.3
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_710.ogg",
-       "mp3": "assets/examples/clotho_710.mp3"
+       "ogg": "assets/examples/clotho_320.ogg",
+       "mp3": "assets/examples/clotho_320.mp3"
       },
-      "match": true,
-      "seconds_of": 21.05
+      "match": false,
+      "seconds_of": 16.53
+     }
+    ],
+    "reranked": [
+     {
+      "first_rank": 1,
+      "score": 22.163
+     },
+     {
+      "first_rank": 3,
+      "score": 21.832
+     },
+     {
+      "first_rank": 2,
+      "score": 21.798
+     },
+     {
+      "first_rank": 4,
+      "score": 21.513
      }
     ]
    },
@@ -181,43 +314,61 @@
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_21.ogg",
-       "mp3": "assets/examples/clotho_21.mp3"
+       "ogg": "assets/examples/clotho_209.ogg",
+       "mp3": "assets/examples/clotho_209.mp3"
       },
-      "match": true,
-      "seconds_of": 15.37
+      "match": false,
+      "seconds_of": 24.26
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_214.ogg",
-       "mp3": "assets/examples/clotho_214.mp3"
+       "ogg": "assets/examples/clotho_42.ogg",
+       "mp3": "assets/examples/clotho_42.mp3"
       },
       "match": false,
-      "seconds_of": 24.41
+      "seconds_of": 29.36
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_541.ogg",
-       "mp3": "assets/examples/clotho_541.mp3"
+       "ogg": "assets/examples/clotho_526.ogg",
+       "mp3": "assets/examples/clotho_526.mp3"
       },
       "match": false,
-      "seconds_of": 20.15
+      "seconds_of": 22.05
      },
      {
       "media": {
        "seconds": 6.0,
-       "ogg": "assets/examples/clotho_114.ogg",
-       "mp3": "assets/examples/clotho_114.mp3"
+       "ogg": "assets/examples/clotho_812.ogg",
+       "mp3": "assets/examples/clotho_812.mp3"
       },
       "match": false,
-      "seconds_of": 27.0
+      "seconds_of": 26.99
+     }
+    ],
+    "reranked": [
+     {
+      "first_rank": 3,
+      "score": 23.366
+     },
+     {
+      "first_rank": 4,
+      "score": 23.289
+     },
+     {
+      "first_rank": 2,
+      "score": 22.79
+     },
+     {
+      "first_rank": 1,
+      "score": 19.989
      }
     ]
    }
   ],
-  "first_stage": "random",
+  "first_stage": "tiny-embedder",
   "n_media": 1045
  }
 }
