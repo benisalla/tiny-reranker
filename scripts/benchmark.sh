@@ -29,7 +29,7 @@ if [ "${QUICK:-0}" = "1" ]; then
     MEDIA_LIMIT="--limit 2000"; MINE_DEV="--device cpu"
     export TINY_EMBEDDER_CKPT=${TINY_EMBEDDER_CKPT:-/tmp/tiny-embedder-quick/checkpoints}
     mkdir -p "$DATA" "$SITE"; ln -sfn "$(pwd)/data/text" "$DATA/text"  # the real text data, read only
-    cp docs/index.html "$SITE/index.html"; cp README.md "$OUT/README.md"  # filled like the real ones
+    cp docs/details.html "$SITE/details.html"; cp README.md "$OUT/README.md"  # filled like the real ones
 else
     CKPT=checkpoints; LOGS=logs; SITE=docs; DATA=data
     BERT=${BERT:-../tiny-bert/checkpoints/pretrain.pt}
@@ -85,7 +85,7 @@ stage "benchmark every model on the same held-out data"
 $SLOT $PY scripts/evaluate_all.py --ckpt_dir "$CKPT" --data_dir "$DATA" $LIMIT --out "$SITE/assets/results.json" > "$LOGS/evaluate_all.log" 2>&1
 $PY scripts/sanity_check.py > "$LOGS/sanity_check.log" 2>&1
 $PY scripts/plot_metrics.py --ckpt_dir "$CKPT" --results "$SITE/assets/results.json" --out "$SITE/assets/plots" \
-    --sources "$DATA/sources.json" --page "$SITE/index.html" --readme "$SITE/../README.md"
+    --sources "$DATA/sources.json" --page "$SITE/details.html" --readme "$SITE/../README.md"
 if [ "${QUICK:-0}" = "1" ]; then
     stage "website examples from the quick models (CPU, into $SITE)"
     $PY scripts/export_examples.py --ckpt_dir "$CKPT" --data_dir "$DATA" --docs "$SITE" > "$LOGS/export_examples.log" 2>&1
@@ -99,4 +99,5 @@ if [ "${QUICK:-0}" != "1" ]; then
     $PY scripts/publish_models.py --checkpoints "$CKPT" $([ "${RELEASE:-0}" = "1" ] && echo --release)
     stage "website examples: the finished rerankers' order next to the first stage's (CPU)"
     $PY scripts/export_examples.py --ckpt_dir "$CKPT"
+    $PY scripts/export_showcase.py --ckpt_dir "$CKPT"  # the website (docs/index.html) and the README examples
 fi

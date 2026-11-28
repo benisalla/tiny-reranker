@@ -8,7 +8,7 @@ Graphs from the training logs (checkpoints/*.metrics.jsonl) and the benchmark (d
     media_benchmark.png       image / audio R@1, R@5, R@10 on every media test set: tiny-embedder alone, then reranked
     latency.png               ms per query on MPS and CPU
     ../results.md             the same numbers as markdown tables (pasted into the README)
-and the data table (data/sources.json, real counts) into the README (<!-- DATA --> marks) and docs/index.html.
+and the data table (data/sources.json, real counts) into the README (<!-- DATA --> marks) and docs/details.html.
 
     python scripts/plot_metrics.py --data_only    # only the data tables
 """
@@ -278,7 +278,7 @@ def main(argv=None):
     p.add_argument("--out", default="docs/assets/plots")
     p.add_argument("--sources", default="data/sources.json", help="written by scripts/prepare_data.py --summary")
     p.add_argument("--readme", default="README.md")
-    p.add_argument("--page", default="docs/index.html")
+    p.add_argument("--page", default="docs/details.html")
     p.add_argument("--data_only", action="store_true")
     args = p.parse_args(argv)
     if os.path.exists(args.sources):
